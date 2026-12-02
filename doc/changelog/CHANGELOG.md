@@ -49,6 +49,16 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   removed; removal stays scheduled for 0.4.0 (AC-27). Covered by
   `test/unit/small_tools_deprecation_spec.bats`.
 
+### Removed
+
+- **Unused `vim-tmux-navigator` plugin and tmux keymap code dropped from the
+  Neovim overlay** (`module/config/neovim/nvimdots_config/`, refs #425).
+  `plugins/tool.lua` no longer declares `christoomey/vim-tmux-navigator` (it
+  was gated on `$TMUX`, so it was already inert outside tmux), the commented-out
+  `TmuxNavigate*` bindings in `keymap/tool.lua` are gone, and the dead
+  `keymap/vim-tmux-navigator.lua` file (never required from
+  `keymap/init.lua`) is deleted. No behaviour change for non-tmux sessions.
+
 ### Added
 
 - **`docker-rootless` module - rootless Docker for a dedicated non-root

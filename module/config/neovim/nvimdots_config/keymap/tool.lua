@@ -17,8 +17,4 @@ return {
 		:with_noremap()
 		:with_silent()
 		:with_desc("filetree: Toggle"),
-
-	-- tmux-navigator
-    -- ["n|<C-j>"] = map_cu("TmuxNavigatePrevious"):with_noremap():with_desc("tmux: Navigate Previous"),
-    -- ["n|<C-k>"] = map_cu("TmuxNavigateNext"):with_noremap():with_desc("tmux: Navigate Next"),
 }

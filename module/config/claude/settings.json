@@ -2,6 +2,7 @@
   "env": {
     "CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY": "1"
   },
+  "cleanupPeriodDays": 36500,
   "attribution": {
     "commit": "",
     "pr": ""

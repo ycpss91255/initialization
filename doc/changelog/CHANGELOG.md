@@ -61,6 +61,22 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Added
 
+- **`codex-config` module - Codex CLI statusline** (`module/codex-config.module.sh`,
+  refs #436). Archetype D. Upserts `[tui] status_line` in
+  `~/.codex/config.toml` (honors `CODEX_HOME`) from
+  `module/config/codex/status_line.toml`, mirroring the ccstatusline layout
+  (model with reasoning, context used, weekly limit, cwd, git branch, branch
+  changes). Only that one line is touched, so keys written by other tooling
+  (e.g. herdr's `terminal_title`) survive; `remove` / `purge` drop just the
+  managed line.
+- **`agy-config` module - Antigravity CLI statusline** (`module/agy-config.module.sh`,
+  refs #436). Archetype D. Drops `module/config/agy/statusline.py` into
+  `~/.gemini/antigravity-cli/` and merges `"statusLine": {"type": "command",
+  ...}` into its `settings.json` with jq (other keys preserved; invalid JSON is
+  left untouched). The renderer reads agy's stdin payload and prints the same
+  two-row layout as the shipped ccstatusline config. `remove` only drops the
+  `statusLine` key when it still points at the managed script.
+
 - **`docker-rootless` module - rootless Docker for a dedicated non-root
   account, GPU-ready** (`module/docker-rootless.module.sh`, closes #422).
   Archetype D. Target account via `DOCKER_ROOTLESS_USER` (default
@@ -379,6 +395,11 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   pin the public API through real behavior. See ADR-0029 (2026-07-10 update).
 
 ### Changed
+
+- **Claude Code keeps session transcripts** (`module/config/claude/settings.json`,
+  refs #436). The template sets `cleanupPeriodDays: 36500`, so Claude Code no
+  longer deletes transcripts after the default 30 days. Codex and agy do not
+  expire sessions, so they need no equivalent setting.
 
 - **Compact ccstatusline layout** (`module/config/claude/ccstatusline.settings.json`,
   refs #416). Row 1 is now `model (effort) | Ctx <pct> | Usage: 7d <pct> ↻

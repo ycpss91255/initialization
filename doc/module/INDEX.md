@@ -3,7 +3,7 @@
 
 # Module Index
 
-92 modules. Columns come from each module's metadata block
+94 modules. Columns come from each module's metadata block
 (`NAME` / `CATEGORY` / `TAGS` / `DESCRIPTION[en]`, doc/module-spec.md §3).
 Per-module pages will land in a later milestone; until then each name links
 to the module source.
@@ -11,6 +11,7 @@ to the module source.
 | Module | Category | Tags | Description |
 |---|---|---|---|
 | [ag](../../module/ag.module.sh) | optional | cli search | ag — the_silver_searcher: fast recursive code/text search (grep alternative) |
+| [agy-config](../../module/agy-config.module.sh) | optional | agent config dotfile | Antigravity CLI (agy) statusline (~/.gemini/antigravity-cli: statusline.py + settings.json) |
 | [ansifilter](../../module/ansifilter.module.sh) | optional | cli text | ansifilter — strip or convert ANSI terminal escape codes to text/markup |
 | [anydesk](../../module/anydesk.module.sh) | optional | remote | AnyDesk — remote desktop client (upstream apt repository) |
 | [apt-file](../../module/apt-file.module.sh) | optional | cli apt | apt-file — search which apt package provides a given file |
@@ -25,6 +26,7 @@ to the module source.
 | [claude-code](../../module/claude-code.module.sh) | optional | agent | Anthropic Claude Code CLI agent (official native installer, self-updating) |
 | [claude-monitor](../../module/claude-monitor.module.sh) | optional | agent cli | claude-monitor — real-time Claude Code token/cost usage monitor TUI (pipx) |
 | [cmatrix](../../module/cmatrix.module.sh) | optional | novelty fun | cmatrix — falling Matrix digital-rain animation in the terminal |
+| [codex-config](../../module/codex-config.module.sh) | optional | agent config dotfile | Codex CLI statusline ([tui] status_line in ~/.codex/config.toml) |
 | [codex](../../module/codex.module.sh) | optional | agent | codex — OpenAI Codex CLI coding agent |
 | [cowsay](../../module/cowsay.module.sh) | optional | novelty fun | cowsay — render a message as speech from an ASCII cow |
 | [curl](../../module/curl.module.sh) | base | http | curl — command-line tool for transferring data with URLs (apt curl package) |

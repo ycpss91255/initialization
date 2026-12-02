@@ -1,0 +1,5 @@
+# Codex built-in statusline items, upserted into [tui] of ~/.codex/config.toml
+# by module/codex-config.module.sh. Mirrors the ccstatusline layout shipped in
+# module/config/claude/ccstatusline.settings.json. Only the status_line line
+# below is used; every other key in config.toml is left untouched.
+status_line = ["model-with-reasoning", "context-used", "weekly-limit", "current-dir", "git-branch", "branch-changes"]

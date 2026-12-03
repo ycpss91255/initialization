@@ -1,16 +1,33 @@
 # First-run bootstrap stub for ~/.ssh/config.
 #
 # This file ships NO real host data on purpose. The live, authoritative SSH
-# config is ~/.ssh/config on each machine — it accumulates real per-host
-# entries (HostName / User / IdentityFile / ProxyJump ...) over that machine's
-# life. The ssh-config module only drops this stub when ~/.ssh/config does not
-# exist yet; it never overwrites an existing ~/.ssh/config, so local edits
-# always survive an upgrade run. See issue #278 and doc/module-spec.md.
+# config is ~/.ssh/config on each machine. The ssh-config module only drops
+# this stub when ~/.ssh/config does not exist yet; it never overwrites an
+# existing ~/.ssh/config, so local edits always survive an upgrade run. See
+# issue #278 and doc/module-spec.md.
 #
-# Add your own host entries below. Example (replace the placeholders):
+# Per-site / per-purpose host entries live in ~/.ssh/config.d/<NN>-<name>.conf
+# (e.g. 01-core.conf, 10-office.conf, 99-lab.conf), one file per site, read in
+# lexical order. Keep ~/.ssh/config itself small: just this Include and any
+# global defaults. The Include must stay ABOVE every Host / Match block (ssh
+# uses the first value it finds for each option).
+Include config.d/*.conf
+
+# Example fragment, ~/.ssh/config.d/10-office.conf (replace the placeholders):
 #
 #   Host my-alias
 #       HostName example.internal
 #       User youruser
 #       Port 22
 #       IdentityFile ~/.ssh/id_ed25519
+#
+# Network-aware entries: `Match ... exec` runs a helper and applies the block
+# only when it exits 0. The ssh-config module installs `check_net` for this
+# (it is symlinked into ~/.local/bin, which must be on PATH):
+#
+#   Match Host office-* exec "check_net ssid MyOfficeSSID"
+#       HostName office-gw.example.internal
+#   Match Host office-* exec "check_net vpn MyVpnName"
+#       HostName office-gw.example.internal
+#   Match Host lab-* exec "check_net addr 10.0.0."
+#       HostName lab-gw.example.internal

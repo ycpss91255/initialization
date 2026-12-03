@@ -81,7 +81,7 @@ to the module source.
 | [shell](../../module/shell.module.sh) | recommended | shell core | Shell session basics: ssh client, keychain, xclip |
 | [snapd](../../module/snapd.module.sh) | optional | packaging cli | snapd — snap package daemon (install and manage snaps) |
 | [spotify-client](../../module/spotify-client.module.sh) | optional | media gui | Spotify — music streaming desktop client (upstream apt repository) |
-| [ssh-config](../../module/ssh-config.module.sh) | optional | config ssh dotfile | Personal ~/.ssh/config templates (per-host alias and key map) |
+| [ssh-config](../../module/ssh-config.module.sh) | optional | config ssh dotfile | Personal ~/.ssh/config bootstrap + config.d/*.conf drop-ins (per-site host alias and key map) + check_net helper |
 | [sshfs](../../module/sshfs.module.sh) | optional | network filesystem | sshfs — mount a remote filesystem over SSH (FUSE) |
 | [tealdeer](../../module/tealdeer.module.sh) | optional | cli documentation | tealdeer — fast Rust tldr client (community man-page examples), binary: tldr |
 | [thefuck](../../module/thefuck.module.sh) | optional | shell cli | thefuck — corrects your previous mistyped console command, pipx-managed |

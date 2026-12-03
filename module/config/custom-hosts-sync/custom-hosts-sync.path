@@ -1,9 +1,9 @@
 [Unit]
-Description=Re-apply custom hosts when /etc/hosts or the master list changes
+Description=Re-apply custom hosts when /etc/hosts or a hosts.d fragment changes
 
 [Path]
 PathChanged=/etc/hosts
-PathChanged=__USER_HOME__/.config/hosts-custom/hosts.custom
+PathChanged=__USER_HOME__/.config/hosts/hosts.d
 Unit=custom-hosts-sync.service
 
 [Install]

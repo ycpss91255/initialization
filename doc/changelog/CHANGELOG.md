@@ -395,6 +395,24 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Changed
 
+- **`ssh-config` and `custom-hosts-sync` split managed vs personal config into
+  numbered drop-in files** (`module/ssh-config.module.sh`,
+  `module/custom-hosts-sync.module.sh`, refs #439).
+  - SSH: the `~/.ssh/config` stub now carries `Include config.d/*.conf`;
+    `install` / `upgrade` create `~/.ssh/config.d/` (mode 700) for per-site
+    `<NN>-<name>.conf` fragments and deploy a generic `check_net` helper
+    (`ssid` / `vpn` / `addr`) for `Match ... exec` network-aware entries,
+    symlinked into `~/.local/bin`. An existing `~/.ssh/config` is still never
+    edited (#278); a warning is logged when it has no `Include`. `remove` /
+    `purge` keep the user's fragments and keys.
+  - hosts: `sync-custom-hosts` now merges `~/.config/hosts/hosts.d/*.hosts` in
+    lexical order into the managed `/etc/hosts` block (the `.path` unit watches
+    the directory); removing the last fragment removes the block. The old
+    `hosts-custom/hosts.custom` marker is still recognised, and `install`
+    migrates an existing master list into `hosts.d/02-core.hosts` by copy.
+    **Breaking for existing installs**: run `upgrade` to redeploy the script and
+    unit; `purge` now also removes `~/.config/hosts`.
+
 - **Compact ccstatusline layout** (`module/config/claude/ccstatusline.settings.json`,
   refs #416). Row 1 is now `model (effort) | Ctx <pct> | Usage: 7d <pct> ↻
   <reset>` and row 2 is `cwd | git-branch | git-changes`. Dropped the

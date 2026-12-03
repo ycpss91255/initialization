@@ -5,9 +5,10 @@
 #
 # svpn snapshots /etc/hosts on connect and restores it wholesale on
 # disconnect/reboot, silently reverting any name->IP mapping you added after
-# the snapshot. A systemd .path unit watches /etc/hosts (and the user master
-# list) and re-merges the user-maintained list into a managed block whenever
-# either changes. The master list lives in the user's home; the sync script
+# the snapshot. A systemd .path unit watches /etc/hosts (and the user hosts.d
+# directory) and re-merges the user-maintained list into a managed block whenever
+# either changes. The per-site fragments (~/.config/hosts/hosts.d/*.hosts,
+# merged in lexical order) live in the user's home; the sync script
 # and systemd units are deployed to system paths with the user's home
 # substituted into the __USER_HOME__ placeholder at install time.
 
@@ -40,8 +41,8 @@ declare -gA DESCRIPTION=(
     [zh-TW]="避免自訂 /etc/hosts 條目被 F5 VPN(svpn)還原"
 )
 declare -gA POST_INSTALL_MESSAGE=(
-    [en]="Edit ONLY ~/.config/hosts-custom/hosts.custom; changes sync into /etc/hosts on save."
-    [zh-TW]="只需編輯 ~/.config/hosts-custom/hosts.custom;存檔即同步進 /etc/hosts。"
+    [en]="Edit ONLY ~/.config/hosts/hosts.d/*.hosts (one file per site, e.g. 10-office.hosts); changes sync into /etc/hosts on save."
+    [zh-TW]="只需編輯 ~/.config/hosts/hosts.d/*.hosts(每個場域一個檔,如 10-office.hosts);存檔即同步進 /etc/hosts。"
 )
 declare -gA WARN_MESSAGE=(
     [en]="Installs a systemd path unit and manages a block inside /etc/hosts."
@@ -104,25 +105,37 @@ _chs_deploy_files() {
     sudo systemctl enable --now custom-hosts-sync.path
 }
 
+# Seed the user fragment directory (the only place the user edits). One file
+# per site / purpose, merged in lexical order. Never clobbers: if any *.hosts
+# already exists the directory is left alone. A pre-hosts.d single-file master
+# list (hosts-custom/hosts.custom) is migrated by copy, the old file is kept.
+# User-owned (no sudo).
+_chs_seed_fragments() {
+    local _dir="${HOME}/.config/hosts/hosts.d"
+    local _legacy="${HOME}/.config/hosts-custom/hosts.custom"
+    local _existing=""
+    mkdir -p "${_dir}"
+    chmod 0700 "${HOME}/.config/hosts" "${_dir}" 2>/dev/null || true
+    _existing="$(find "${_dir}" -maxdepth 1 -name '*.hosts' -print -quit 2>/dev/null)"
+    [[ -n "${_existing}" ]] && return 0
+    if [[ -f "${_legacy}" ]]; then
+        log_info "[${NAME}] migrating ${_legacy} -> ${_dir}/02-core.hosts (original kept)"
+        cp "${_legacy}" "${_dir}/02-core.hosts"
+    else
+        log_info "[${NAME}] seeding ${_dir}/02-core.hosts"
+        cp "${CHS_SRC_DIR}/02-core.hosts.example" "${_dir}/02-core.hosts"
+    fi
+    chmod 0644 "${_dir}/02-core.hosts"
+}
+
 install() {
-    module_dryrun_guard install "seed ~/.config/hosts-custom/hosts.custom + deploy ${CHS_SCRIPT} + custom-hosts-sync.{service,path} + enable path unit" && return 0
+    module_dryrun_guard install "seed ~/.config/hosts/hosts.d/02-core.hosts + deploy ${CHS_SCRIPT} + custom-hosts-sync.{service,path} + enable path unit" && return 0
     module_skip_if_installed && return 0
 
     have_sudo_access 2>/dev/null \
         || { log_error "[${NAME}] sudo required to install systemd units"; return 1; }
 
-    local _master_dir="${HOME}/.config/hosts-custom"
-    local _master="${_master_dir}/hosts.custom"
-
-    # Seed the user master list (the only file the user edits). Never clobber an
-    # existing list, and keep it user-owned (no sudo).
-    log_info "[${NAME}] seeding master list ${_master}"
-    mkdir -p "${_master_dir}"
-    if [[ ! -f "${_master}" ]]; then
-        cp "${CHS_SRC_DIR}/hosts.custom.example" "${_master}"
-        chmod 0644 "${_master}"
-    fi
-
+    _chs_seed_fragments
     _chs_deploy_files
 }
 
@@ -135,7 +148,7 @@ upgrade() {
 }
 
 remove() {
-    module_dryrun_guard remove "disable + remove systemd units + ${CHS_SCRIPT} (keeps master list)" && return 0
+    module_dryrun_guard remove "disable + remove systemd units + ${CHS_SCRIPT} (keeps hosts.d fragments)" && return 0
     module_skip_if_not_installed && return 0
 
     have_sudo_access 2>/dev/null \
@@ -149,10 +162,10 @@ remove() {
 }
 
 purge() {
-    module_dryrun_guard purge "remove units/script + wipe ${HOME}/.config/hosts-custom" && return 0
+    module_dryrun_guard purge "remove units/script + wipe ${HOME}/.config/hosts (and legacy hosts-custom)" && return 0
     remove
-    log_info "[${NAME}] removing ${HOME}/.config/hosts-custom"
-    rm -rf "${HOME}/.config/hosts-custom"
+    log_info "[${NAME}] removing ${HOME}/.config/hosts and ${HOME}/.config/hosts-custom"
+    rm -rf "${HOME}/.config/hosts" "${HOME}/.config/hosts-custom"
 }
 
 verify() {

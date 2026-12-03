@@ -63,7 +63,7 @@ to the module source.
 | [mscorefonts](../../module/mscorefonts.module.sh) | optional | font desktop | Microsoft core fonts — Times New Roman, Arial, Courier New, ... (apt ttf-mscorefonts-installer) |
 | [nas-mount](../../module/nas-mount.module.sh) | optional | network storage | NAS CIFS/SMB auto-mount (cifs-utils + autofs + smbclient) |
 | [ncdu](../../module/ncdu.module.sh) | optional | monitor disk tui | ncdu — ncurses disk usage analyzer (TUI) |
-| [neovim](../../module/neovim.module.sh) | recommended | editor cli | Neovim editor + nvimdots personal config |
+| [neovim](../../module/neovim.module.sh) | recommended | editor cli | Neovim editor + slim nvimdots config (docs-only LSP, no AI) |
 | [net-tools](../../module/net-tools.module.sh) | optional | network cli | net-tools — legacy net utilities (ifconfig/netstat/route/arp) |
 | [nmap](../../module/nmap.module.sh) | optional | monitoring | nmap — network mapper / port scanner for discovery and auditing (apt nmap package) |
 | [nmon](../../module/nmon.module.sh) | optional | monitoring | nmon — system performance monitor (CPU / memory / disk / net, apt nmon package) |

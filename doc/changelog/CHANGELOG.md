@@ -22,6 +22,12 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **`neovim` module laid the nvimdots config out wrongly.** `install` copied
+  `module/config/neovim` verbatim into `~/.config/nvim`, which left no
+  `init.lua`. It now clones upstream nvimdots at a pinned commit
+  (`NVIMDOTS_REF`) and overlays `module/config/neovim/nvimdots_config` into
+  `lua/user/`.
+
 - **`claude-ls` / `claude-rm` miss sessions with underscore paths or a late
   rename** (`module/config/fish/`, refs #419). `claude-ls` now derives the
   project name by replacing every non-alphanumeric char with `-` (Claude Code
@@ -50,6 +56,15 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   `test/unit/small_tools_deprecation_spec.bats`.
 
 ### Removed
+
+- **AI, language-server and debugger tooling dropped from the Neovim overlay.**
+  The overlay now ships a slim profile: LSP is documentation-only (`marksman`),
+  the only formatter is `prettier`, no debug adapters, and AI features are off
+  (`use_chat`, `use_copilot` false; `edit_prediction_source = "none"` so Minuet
+  stays unloaded). The `github/copilot.vim` and `wakatime/vim-wakatime` plugin
+  additions, the `checkmake` null-ls override, and the `python3-pynvim`
+  provisioning step of the `neovim` module are removed. On WSL the overlay pins
+  the clipboard provider to `xclip` to avoid `win32yank.exe` E475 errors.
 
 - **Unused `vim-tmux-navigator` plugin and tmux keymap code dropped from the
   Neovim overlay** (`module/config/neovim/nvimdots_config/`, refs #425).

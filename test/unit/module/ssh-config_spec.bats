@@ -387,9 +387,15 @@ _use_backup_dir() {
 }
 
 @test "check_net addr matches a local address prefix and rejects a foreign one" {
-    run sh "${MODULE_DIR}/config/ssh/check_net" addr 127.
+    # Stub `ip` so the result never depends on the runner's network setup
+    # (the kcov image ships without iproute2).
+    local _bin="${INIT_UBUNTU_TEST_SCRATCH}/fakeip"
+    mkdir -p "${_bin}"
+    printf '#!/bin/sh\nprintf "%%s\\n" "1: lo    inet 127.0.0.1/8 scope host lo" "2: eth0    inet 192.0.2.10/24 scope global eth0"\n' > "${_bin}/ip"
+    chmod +x "${_bin}/ip"
+    PATH="${_bin}:${PATH}" run sh "${MODULE_DIR}/config/ssh/check_net" addr 192.0.2.
     assert_success
-    run sh "${MODULE_DIR}/config/ssh/check_net" addr 203.0.113.
+    PATH="${_bin}:${PATH}" run sh "${MODULE_DIR}/config/ssh/check_net" addr 203.0.113.
     assert_failure 1
 }
 

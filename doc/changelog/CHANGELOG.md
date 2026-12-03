@@ -394,7 +394,7 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
     lexical order into the managed `/etc/hosts` block (the `.path` unit watches
     the directory); removing the last fragment removes the block. The old
     `hosts-custom/hosts.custom` marker is still recognised, and `install`
-    migrates an existing master list into `hosts.d/50-custom.hosts` by copy.
+    migrates an existing master list into `hosts.d/02-core.hosts` by copy.
     **Breaking for existing installs**: run `upgrade` to redeploy the script and
     unit; `purge` now also removes `~/.config/hosts`.
 

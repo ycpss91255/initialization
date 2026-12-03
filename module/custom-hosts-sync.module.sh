@@ -119,17 +119,17 @@ _chs_seed_fragments() {
     _existing="$(find "${_dir}" -maxdepth 1 -name '*.hosts' -print -quit 2>/dev/null)"
     [[ -n "${_existing}" ]] && return 0
     if [[ -f "${_legacy}" ]]; then
-        log_info "[${NAME}] migrating ${_legacy} -> ${_dir}/50-custom.hosts (original kept)"
-        cp "${_legacy}" "${_dir}/50-custom.hosts"
+        log_info "[${NAME}] migrating ${_legacy} -> ${_dir}/02-core.hosts (original kept)"
+        cp "${_legacy}" "${_dir}/02-core.hosts"
     else
-        log_info "[${NAME}] seeding ${_dir}/50-custom.hosts"
-        cp "${CHS_SRC_DIR}/50-custom.hosts.example" "${_dir}/50-custom.hosts"
+        log_info "[${NAME}] seeding ${_dir}/02-core.hosts"
+        cp "${CHS_SRC_DIR}/02-core.hosts.example" "${_dir}/02-core.hosts"
     fi
-    chmod 0644 "${_dir}/50-custom.hosts"
+    chmod 0644 "${_dir}/02-core.hosts"
 }
 
 install() {
-    module_dryrun_guard install "seed ~/.config/hosts/hosts.d/50-custom.hosts + deploy ${CHS_SCRIPT} + custom-hosts-sync.{service,path} + enable path unit" && return 0
+    module_dryrun_guard install "seed ~/.config/hosts/hosts.d/02-core.hosts + deploy ${CHS_SCRIPT} + custom-hosts-sync.{service,path} + enable path unit" && return 0
     module_skip_if_installed && return 0
 
     have_sudo_access 2>/dev/null \

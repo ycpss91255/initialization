@@ -159,7 +159,7 @@ _mock_sudo_record() {
 # ── Committed template files + placeholders ──────────────────────────────────
 
 @test "committed template files all exist" {
-    [[ -f "${CHS_SRC}/50-custom.hosts.example" ]]
+    [[ -f "${CHS_SRC}/02-core.hosts.example" ]]
     [[ -f "${CHS_SRC}/sync-custom-hosts" ]]
     [[ -f "${CHS_SRC}/custom-hosts-sync.service" ]]
     [[ -f "${CHS_SRC}/custom-hosts-sync.path" ]]
@@ -193,7 +193,7 @@ _mock_sudo_record() {
     assert_success
 
     # Fragment seeded from the example, user-owned under HOME.
-    [[ -f "${HOME}/.config/hosts/hosts.d/50-custom.hosts" ]]
+    [[ -f "${HOME}/.config/hosts/hosts.d/02-core.hosts" ]]
 
     # Deployed sync script: placeholder replaced with the real HOME, none left.
     run cat "${MOCK_TEE_DIR}/sync-custom-hosts"
@@ -223,7 +223,7 @@ _mock_sudo_record() {
     run cat "${HOME}/.config/hosts/hosts.d/10-mine.hosts"
     assert_output --partial "preexisting.entry"
     # An existing fragment means no example is seeded on top of it.
-    [[ ! -e "${HOME}/.config/hosts/hosts.d/50-custom.hosts" ]]
+    [[ ! -e "${HOME}/.config/hosts/hosts.d/02-core.hosts" ]]
 }
 
 @test "install migrates a legacy hosts-custom/hosts.custom by copy" {
@@ -235,7 +235,7 @@ _mock_sudo_record() {
     printf '10.1.2.3 legacy.entry\n' > "${HOME}/.config/hosts-custom/hosts.custom"
     MOCK_SUDO_ACCESS_RC=0 run install
     assert_success
-    run cat "${HOME}/.config/hosts/hosts.d/50-custom.hosts"
+    run cat "${HOME}/.config/hosts/hosts.d/02-core.hosts"
     assert_output --partial "legacy.entry"
     # Original left in place.
     [[ -f "${HOME}/.config/hosts-custom/hosts.custom" ]]
@@ -474,7 +474,7 @@ _run_sync() {
     mkdir -p "${HOME}/.config/hosts-custom"
     printf '10.0.0.1 keep.me\n' > "${HOME}/.config/hosts-custom/hosts.custom"
     mkdir -p "${HOME}/.config/hosts/hosts.d"
-    printf '10.0.0.2 keep.me.too\n' > "${HOME}/.config/hosts/hosts.d/50-custom.hosts"
+    printf '10.0.0.2 keep.me.too\n' > "${HOME}/.config/hosts/hosts.d/02-core.hosts"
     MOCK_IS_INSTALLED_RC=0 MOCK_SUDO_ACCESS_RC=0 run purge
     assert_success
     [[ ! -d "${HOME}/.config/hosts-custom" ]]

@@ -7,7 +7,7 @@
 # the committed template files + __USER_HOME__ placeholders, a mocked install()
 # that asserts the placeholder is substituted with the real $HOME (no hardcoded
 # username), and the real sync-custom-hosts merge logic (managed block, F5
-# gateway line preserved, idempotency, entry removal, missing master).
+# gateway line preserved, idempotency, lexical fragment merge, entry removal, legacy marker, missing hosts.d).
 
 load "${BATS_TEST_DIRNAME}/../../helper/common"
 
@@ -159,7 +159,7 @@ _mock_sudo_record() {
 # ── Committed template files + placeholders ──────────────────────────────────
 
 @test "committed template files all exist" {
-    [[ -f "${CHS_SRC}/hosts.custom.example" ]]
+    [[ -f "${CHS_SRC}/50-custom.hosts.example" ]]
     [[ -f "${CHS_SRC}/sync-custom-hosts" ]]
     [[ -f "${CHS_SRC}/custom-hosts-sync.service" ]]
     [[ -f "${CHS_SRC}/custom-hosts-sync.path" ]]
@@ -184,7 +184,7 @@ _mock_sudo_record() {
 
 # ── install(): placeholder substituted with the real HOME, files deployed ─────
 
-@test "install substitutes __USER_HOME__ with the real HOME and seeds the master list" {
+@test "install substitutes __USER_HOME__ with the real HOME and seeds a hosts.d fragment" {
     _load_module
     _use_scratch_home
     _mock_have_sudo
@@ -192,18 +192,18 @@ _mock_sudo_record() {
     MOCK_SUDO_ACCESS_RC=0 run install
     assert_success
 
-    # Master list seeded from the example, user-owned under HOME.
-    [[ -f "${HOME}/.config/hosts-custom/hosts.custom" ]]
+    # Fragment seeded from the example, user-owned under HOME.
+    [[ -f "${HOME}/.config/hosts/hosts.d/50-custom.hosts" ]]
 
     # Deployed sync script: placeholder replaced with the real HOME, none left.
     run cat "${MOCK_TEE_DIR}/sync-custom-hosts"
     assert_success
-    assert_output --partial "${HOME}/.config/hosts-custom/hosts.custom"
+    assert_output --partial "${HOME}/.config/hosts/hosts.d"
     refute_output --partial "__USER_HOME__"
 
-    # Deployed path unit: watches the real master list, placeholder gone.
+    # Deployed path unit: watches the real hosts.d dir, placeholder gone.
     run cat "${MOCK_TEE_DIR}/custom-hosts-sync.path"
-    assert_output --partial "PathChanged=${HOME}/.config/hosts-custom/hosts.custom"
+    assert_output --partial "PathChanged=${HOME}/.config/hosts/hosts.d"
     refute_output --partial "__USER_HOME__"
 
     # Path unit enabled.
@@ -211,43 +211,74 @@ _mock_sudo_record() {
     assert_output --partial "systemctl enable --now custom-hosts-sync.path"
 }
 
-@test "install does not clobber an existing master list" {
+@test "install does not clobber existing hosts.d fragments" {
+    _load_module
+    _use_scratch_home
+    _mock_have_sudo
+    _mock_sudo_record
+    mkdir -p "${HOME}/.config/hosts/hosts.d"
+    printf '10.1.2.3 preexisting.entry\n' > "${HOME}/.config/hosts/hosts.d/10-mine.hosts"
+    MOCK_SUDO_ACCESS_RC=0 run install
+    assert_success
+    run cat "${HOME}/.config/hosts/hosts.d/10-mine.hosts"
+    assert_output --partial "preexisting.entry"
+    # An existing fragment means no example is seeded on top of it.
+    [[ ! -e "${HOME}/.config/hosts/hosts.d/50-custom.hosts" ]]
+}
+
+@test "install migrates a legacy hosts-custom/hosts.custom by copy" {
     _load_module
     _use_scratch_home
     _mock_have_sudo
     _mock_sudo_record
     mkdir -p "${HOME}/.config/hosts-custom"
-    printf '10.1.2.3 preexisting.entry\n' > "${HOME}/.config/hosts-custom/hosts.custom"
+    printf '10.1.2.3 legacy.entry\n' > "${HOME}/.config/hosts-custom/hosts.custom"
     MOCK_SUDO_ACCESS_RC=0 run install
     assert_success
-    run cat "${HOME}/.config/hosts-custom/hosts.custom"
-    assert_output --partial "preexisting.entry"
+    run cat "${HOME}/.config/hosts/hosts.d/50-custom.hosts"
+    assert_output --partial "legacy.entry"
+    # Original left in place.
+    [[ -f "${HOME}/.config/hosts-custom/hosts.custom" ]]
+}
+
+@test "install keeps ~/.config/hosts and hosts.d private (mode 700)" {
+    _load_module
+    _use_scratch_home
+    _mock_have_sudo
+    _mock_sudo_record
+    MOCK_SUDO_ACCESS_RC=0 run install
+    assert_success
+    [[ "$(stat -c '%a' "${HOME}/.config/hosts")" == "700" ]]
+    [[ "$(stat -c '%a' "${HOME}/.config/hosts/hosts.d")" == "700" ]]
 }
 
 # ── Core sync logic (the deployed sync-custom-hosts) ─────────────────────────
-# Exercised via the CUSTOM_HOSTS_MASTER / CUSTOM_HOSTS_FILE env seams so no real
+# Exercised via the CUSTOM_HOSTS_DIR / CUSTOM_HOSTS_FILE env seams so no real
 # /etc/hosts is touched.
 
 _setup_sync_fixture() {
     HOSTS_FILE="${INIT_UBUNTU_TEST_SCRATCH}/etc-hosts"
-    MASTER_FILE="${INIT_UBUNTU_TEST_SCRATCH}/hosts.custom"
+    HOSTS_D="${INIT_UBUNTU_TEST_SCRATCH}/hosts.d"
+    mkdir -p "${HOSTS_D}"
     cat > "${HOSTS_FILE}" <<'HOSTS'
 127.0.0.1 localhost
 127.0.1.1 mymachine
 203.0.113.9 vpn.f5.gateway  #F5 Networks Inc. :File modified by VPN process
 HOSTS
-    cat > "${MASTER_FILE}" <<'MASTER'
+    cat > "${HOSTS_D}/00-global.hosts" <<'FRAG'
 10.0.0.10 host.example-a
+FRAG
+    cat > "${HOSTS_D}/10-site.hosts" <<'FRAG'
 192.0.2.50 host.example-c
-MASTER
+FRAG
 }
 
 _run_sync() {
-    CUSTOM_HOSTS_MASTER="${MASTER_FILE}" CUSTOM_HOSTS_FILE="${HOSTS_FILE}" \
+    CUSTOM_HOSTS_DIR="${HOSTS_D}" CUSTOM_HOSTS_FILE="${HOSTS_FILE}" \
         run bash "${SYNC_SCRIPT}"
 }
 
-@test "sync merges master entries into a managed block and preserves the F5 line" {
+@test "sync merges every fragment into a managed block and preserves the F5 line" {
     _setup_sync_fixture
     _run_sync
     assert_success
@@ -261,6 +292,25 @@ _run_sync() {
     assert_output --partial "127.0.0.1 localhost"
 }
 
+@test "sync merges fragments in lexical order" {
+    _setup_sync_fixture
+    _run_sync
+    assert_success
+    local _a _c
+    _a="$(grep -n 'host.example-a' "${HOSTS_FILE}" | cut -d: -f1)"
+    _c="$(grep -n 'host.example-c' "${HOSTS_FILE}" | cut -d: -f1)"
+    [[ "${_a}" -lt "${_c}" ]]
+}
+
+@test "sync ignores files in hosts.d that do not end in .hosts" {
+    _setup_sync_fixture
+    printf '198.51.100.7 skipped.example\n' > "${HOSTS_D}/20-site.hosts.bak"
+    _run_sync
+    assert_success
+    run grep "skipped.example" "${HOSTS_FILE}"
+    assert_failure
+}
+
 @test "sync is idempotent: a second run leaves the file byte-identical" {
     _setup_sync_fixture
     _run_sync
@@ -272,13 +322,12 @@ _run_sync() {
     [[ "$(cat "${HOSTS_FILE}")" == "${_first}" ]]
 }
 
-@test "sync removes an entry from /etc/hosts once it is dropped from the master" {
+@test "sync removes an entry once its fragment is deleted" {
     _setup_sync_fixture
     _run_sync
     assert_success
     grep -q "host.example-a" "${HOSTS_FILE}"
-    # Drop host.example-a from the master and re-sync.
-    printf '192.0.2.50 host.example-c\n' > "${MASTER_FILE}"
+    rm -f "${HOSTS_D}/00-global.hosts"
     _run_sync
     assert_success
     run grep "host.example-a" "${HOSTS_FILE}"
@@ -286,9 +335,37 @@ _run_sync() {
     grep -q "host.example-c" "${HOSTS_FILE}"
 }
 
-@test "sync exits 0 and leaves /etc/hosts untouched when the master is missing" {
+@test "sync drops the managed block when the last fragment is removed" {
     _setup_sync_fixture
-    rm -f "${MASTER_FILE}"
+    _run_sync
+    assert_success
+    rm -f "${HOSTS_D}"/*.hosts
+    _run_sync
+    assert_success
+    run grep "custom-hosts" "${HOSTS_FILE}"
+    assert_failure
+    grep -q "vpn.f5.gateway" "${HOSTS_FILE}"
+}
+
+@test "sync replaces a block written by the legacy single-file marker" {
+    _setup_sync_fixture
+    {
+        cat "${HOSTS_FILE}"
+        printf '\n# >>> custom-hosts (managed - edit ~/.config/hosts-custom/hosts.custom) >>>\n'
+        printf '10.9.9.9 stale.legacy\n'
+        printf '# <<< custom-hosts (managed) <<<\n'
+    } > "${HOSTS_FILE}.new"
+    mv "${HOSTS_FILE}.new" "${HOSTS_FILE}"
+    _run_sync
+    assert_success
+    run grep "stale.legacy" "${HOSTS_FILE}"
+    assert_failure
+    [[ "$(grep -c '# <<< custom-hosts (managed) <<<' "${HOSTS_FILE}")" == "1" ]]
+}
+
+@test "sync exits 0 and leaves /etc/hosts untouched when hosts.d is missing" {
+    _setup_sync_fixture
+    rm -rf "${HOSTS_D}"
     local _before
     _before="$(cat "${HOSTS_FILE}")"
     _run_sync
@@ -388,7 +465,7 @@ _run_sync() {
 
 # ── purge() real path ────────────────────────────────────────────────────────
 
-@test "purge removes the units and wipes the user master directory" {
+@test "purge removes the units and wipes the user hosts.d and legacy directories" {
     _load_module
     _use_scratch_home
     _mock_is_installed
@@ -396,9 +473,12 @@ _run_sync() {
     _mock_sudo_record
     mkdir -p "${HOME}/.config/hosts-custom"
     printf '10.0.0.1 keep.me\n' > "${HOME}/.config/hosts-custom/hosts.custom"
+    mkdir -p "${HOME}/.config/hosts/hosts.d"
+    printf '10.0.0.2 keep.me.too\n' > "${HOME}/.config/hosts/hosts.d/50-custom.hosts"
     MOCK_IS_INSTALLED_RC=0 MOCK_SUDO_ACCESS_RC=0 run purge
     assert_success
     [[ ! -d "${HOME}/.config/hosts-custom" ]]
+    [[ ! -d "${HOME}/.config/hosts" ]]
 }
 
 # ── verify() ─────────────────────────────────────────────────────────────────

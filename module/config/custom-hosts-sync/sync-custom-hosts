@@ -1,25 +1,40 @@
 #!/usr/bin/env bash
-# Sync ~/.config/hosts-custom/hosts.custom into the managed block of /etc/hosts.
-# Idempotent: writes only when content actually changes, so it never loops on
-# its own inotify event.
+# Sync ~/.config/hosts/hosts.d/*.hosts into the managed block of /etc/hosts.
+# Fragments are concatenated in lexical order (NN-name.hosts), one file per
+# site / purpose. Idempotent: writes only when content actually changes, so it
+# never loops on its own inotify event.
 #
 # __USER_HOME__ is substituted with the real home (derived from $HOME at
-# install time by module/custom-hosts-sync.module.sh). The MASTER / HOSTS
-# defaults may be overridden via the CUSTOM_HOSTS_MASTER / CUSTOM_HOSTS_FILE
+# install time by module/custom-hosts-sync.module.sh). The HOSTS_DIR / HOSTS
+# defaults may be overridden via the CUSTOM_HOSTS_DIR / CUSTOM_HOSTS_FILE
 # environment variables (used by the unit tests); production leaves them unset
 # so the substituted __USER_HOME__ path and /etc/hosts are used.
 set -euo pipefail
-MASTER="${CUSTOM_HOSTS_MASTER:-__USER_HOME__/.config/hosts-custom/hosts.custom}"
+HOSTS_DIR="${CUSTOM_HOSTS_DIR:-__USER_HOME__/.config/hosts/hosts.d}"
 HOSTS="${CUSTOM_HOSTS_FILE:-/etc/hosts}"
-BEGIN="# >>> custom-hosts (managed - edit ~/.config/hosts-custom/hosts.custom) >>>"
+BEGIN="# >>> custom-hosts (managed - edit ~/.config/hosts/hosts.d/*.hosts) >>>"
 END="# <<< custom-hosts (managed) <<<"
+# Marker written by the single-file layout (hosts-custom/hosts.custom); still
+# recognised so an old block is replaced instead of duplicated.
+BEGIN_OLD="# >>> custom-hosts (managed - edit ~/.config/hosts-custom/hosts.custom) >>>"
 
-[ -r "$MASTER" ] || exit 0
+[ -d "$HOSTS_DIR" ] || exit 0
 
 # Everything in /etc/hosts outside the managed block
-stripped="$(awk -v b="$BEGIN" -v e="$END" '$0==b{s=1;next} $0==e{s=0;next} !s' "$HOSTS")"
-master="$(cat "$MASTER")"
-new="$(printf '%s\n\n%s\n%s\n%s' "$stripped" "$BEGIN" "$master" "$END")"
+stripped="$(awk -v b="$BEGIN" -v b0="$BEGIN_OLD" -v e="$END" \
+    '($0==b || $0==b0){s=1;next} $0==e{s=0;next} !s' "$HOSTS")"
+
+# Concatenate every *.hosts in lexical order (blank line between files).
+# No fragments -> drop the managed block entirely, so removing the last
+# fragment removes its entries from /etc/hosts.
+shopt -s nullglob
+files=("$HOSTS_DIR"/*.hosts)
+if [ "${#files[@]}" -gt 0 ]; then
+    master="$(awk 'FNR==1 && NR>1{print ""} 1' "${files[@]}")"
+    new="$(printf '%s\n\n%s\n%s\n%s' "$stripped" "$BEGIN" "$master" "$END")"
+else
+    new="$stripped"
+fi
 
 # No change -> do nothing (prevents self-triggered loop)
 [ "$new" = "$(cat "$HOSTS")" ] && exit 0

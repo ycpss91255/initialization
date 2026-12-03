@@ -1,112 +1,65 @@
--- Please check `lua/core/settings.lua` to view the full list of configurable settings
+-- Slim nvimdots overlay: fast + pretty editor, documentation-only LSP, no AI.
+-- Merged over upstream `lua/core/settings.lua` (see `tbl_recursive_merge` in
+-- upstream `lua/modules/utils`): a function value receives the default list
+-- and its return value REPLACES it, a plain list would be APPENDED.
 local settings = {}
 
+-- ── AI: everything off ──────────────────────────────────────────────────────
+-- use_chat gates codecompanion; use_copilot gates copilot; edit_prediction_source
+-- must be neither "copilot" nor "oai-compatible" or minuet.nvim still loads.
 settings["use_chat"] = false
+settings["use_copilot"] = false
+settings["edit_prediction_source"] = "none"
 
 settings["use_ssh"] = false
-
 settings["colorscheme"] = "catppuccin"
-
----@type boolean
 settings["format_on_save"] = false
-
----@type boolean
 settings["format_notify"] = false
-
----@type number
 settings["format_timeout"] = 500
-
----@type string[]
-settings["lsp_deps"] = function(defaults)
-	return {
-    "bashls",
-    "clangd",
-    "html",
-    "jsonls",
-    "lua_ls",
-    "pylsp",
-    "dockerls",
-    -- "gopls",
-	}
-end
-
----@type string[]
-settings["null_ls_deps"] = function(defaults)
-	return {
-    "clang_format",
-    -- "gofumpt",
-    -- "goimports",
-    "prettier",
-    "shfmt",
-    "stylua",
-    "vint",
-    "shellcheck",
-    "hadolint",
-    "checkmake",
-	}
-end
-
----@type string[]
-settings["dap_deps"] = function(defaults)
-	return {
-    "codelldb", -- C-Family
-    -- "delve", -- Go
-    "python", -- Python (debugpy)
-	}
-end
-
----@type string[]
-settings["treesitter_deps"] = function(defaults)
-	return {
-	"bash",
-	"c",
-	"cpp",
-	"css",
-	"dockerfile",
-	-- "go",
-	-- "gomod",
-	"html",
-	"javascript",
-	"json",
-	"jsonc",
-	"latex",
-	"lua",
-	"make",
-	"markdown",
-	"markdown_inline",
-	"python",
-	-- "rust",
-	-- "typescript",
-	"vimdoc",
-	-- "vue",
-	"yaml",
-	}
-end
-
-settings["disabled_plugins"] = {
-    "ray-x/go.nvim"
-  -- "neovim/nvim-lspconfig",
-  -- "jose-elias-alvarez/null-ls.nvim",
-  -- "jay-babu/mason-null-ls.nvim",
-  -- "nvimtools/none-ls.nvim",
-}
-
-
--- ---@type table<string, boolean>
--- settings["formatter_block_list"] = {
---   lua = false, -- example
--- }
-
--- ---@type table<string, boolean>
--- settings["server_formatting_block_list"] = {
---   lua_ls = true,
---   tsserver = true,
---   clangd = true,
--- }
-
-
----@type boolean
 settings["diagnostics_virtual_text"] = false
+
+-- ── LSP: documentation only (markdown) ──────────────────────────────────────
+settings["lsp_deps"] = function()
+	return { "marksman" }
+end
+
+-- Formatter for markdown / json / yaml. Needs node at runtime (prettier).
+settings["null_ls_deps"] = function()
+	return { "prettier" }
+end
+
+-- No debug adapters.
+settings["dap_deps"] = function()
+	return {}
+end
+
+-- Syntax highlighting only (not LSP). Parsers compile with a C compiler.
+settings["treesitter_deps"] = function()
+	return {
+		"bash",
+		"c",
+		"cpp",
+		"css",
+		"dockerfile",
+		"html",
+		"json",
+		"lua",
+		"make",
+		"markdown",
+		"markdown_inline",
+		"python",
+		"vimdoc",
+		"yaml",
+	}
+end
+
+-- Language plugins that are useless without their language servers.
+settings["disabled_plugins"] = {
+	"ray-x/go.nvim",
+	"mrcjkb/rustaceanvim",
+	"Saecki/crates.nvim",
+	"michaelb/sniprun",
+}
 
 ---@type string[]
 settings["dashboard_image"] = function()

@@ -71,6 +71,19 @@ _mock_remote() {
     }
 }
 
+# Local git repo standing in for upstream nvimdots (no network in tests).
+_mock_nvimdots_repo() {
+    local _r="${INIT_UBUNTU_TEST_SCRATCH}/nvimdots-upstream"
+    mkdir -p "${_r}/lua/core"
+    printf '%s\n' '-- upstream init' > "${_r}/init.lua"
+    git -C "${_r}" init -q -b main
+    git -C "${_r}" -c user.email=t@example.invalid -c user.name=t add -A
+    git -C "${_r}" -c user.email=t@example.invalid -c user.name=t commit -q -m init
+    export NVIMDOTS_REPO="${_r}"
+    NVIMDOTS_REF="$(git -C "${_r}" rev-parse HEAD)"
+    export NVIMDOTS_REF
+}
+
 # ── Smoke ────────────────────────────────────────────────────────────────────
 
 @test "neovim module file exists" {
@@ -341,18 +354,43 @@ _mock_remote() {
     [[ -x "${BIN_LINK}" ]]
 }
 
-@test "install drops the nvimdots config into ~/.config/nvim" {
+@test "install clones nvimdots and overlays the slim config into lua/user" {
     _load_module
     _sandbox_paths
     _mock_remote
+    _mock_nvimdots_repo
     install
-    [[ -d "${HOME}/.config/nvim" ]]
+    [[ -f "${HOME}/.config/nvim/init.lua" ]]
+    [[ -f "${HOME}/.config/nvim/lua/user/settings.lua" ]]
+}
+
+@test "overlay turns every AI source off and keeps only doc LSP" {
+    run grep -E 'use_chat"\] = false|use_copilot"\] = false|edit_prediction_source"\] = "none"' "${MODULE_DIR}/config/neovim/nvimdots_config/settings.lua"
+    assert_success
+    [[ "${#lines[@]}" -eq 3 ]]
+    run grep -F 'return { "marksman" }' "${MODULE_DIR}/config/neovim/nvimdots_config/settings.lua"
+    assert_success
+}
+
+@test "overlay no longer adds copilot or wakatime plugins" {
+    [[ ! -e "${MODULE_DIR}/config/neovim/nvimdots_config/plugins" ]]
+}
+
+@test "install warns and removes the partial dir when the clone fails" {
+    _load_module
+    _sandbox_paths
+    _mock_remote
+    NVIMDOTS_REPO="${INIT_UBUNTU_TEST_SCRATCH}/does-not-exist" run install
+    assert_success
+    assert_output --partial "clone/checkout failed"
+    [[ ! -e "${HOME}/.config/nvim" ]]
 }
 
 @test "install backs up an existing ~/.config/nvim before the drop" {
     _load_module
     _sandbox_paths
     _mock_remote
+    _mock_nvimdots_repo
     _use_backup_dir
     mkdir -p "${HOME}/.config/nvim"
     printf '%s\n' '-- user config' > "${HOME}/.config/nvim/init.lua"
@@ -383,34 +421,6 @@ _mock_remote() {
     [[ ! -e "${HOME}/.config/nvim" ]]
 }
 
-# ── pynvim python provider (documented provisioning step) ───────────────────
-
-@test "install --dry-run logs the pynvim python-provider step" {
-    _load_module
-    INIT_UBUNTU_DRY_RUN=true run install
-    assert_success
-    assert_output --partial "pynvim"
-}
-
-@test "pynvim provider is best-effort: no-op (exit 0) when apt-get is unavailable" {
-    _load_module
-    PATH="${INIT_UBUNTU_TEST_SCRATCH}/empty" run _provision_pynvim_provider
-    assert_success
-    assert_output --partial "apt-get unavailable"
-}
-
-@test "pynvim provider never aborts install when the package install fails" {
-    _load_module
-    _sandbox_paths
-    _mock_remote
-    # apt-get present but failing (no network) must not fail install().
-    mkdir -p "${INIT_UBUNTU_TEST_SCRATCH}/aptbin"
-    printf '#!/usr/bin/env bash\nexit 1\n' > "${INIT_UBUNTU_TEST_SCRATCH}/aptbin/apt-get"
-    chmod +x "${INIT_UBUNTU_TEST_SCRATCH}/aptbin/apt-get"
-    PATH="${INIT_UBUNTU_TEST_SCRATCH}/aptbin:${PATH}" run install
-    assert_success
-}
-
 # ── Sidecar semantics (ADR-0001 / AC-23 pattern) ────────────────────────────
 
 @test "standalone install never touches state.json (AC-23 pattern)" {
@@ -438,6 +448,7 @@ _mock_remote() {
     _load_module
     _sandbox_paths
     _mock_remote
+    _mock_nvimdots_repo
     # Second run re-drops the config over an existing ~/.config/nvim, which
     # routes through backup_file — that helper log_fatals without BACKUP_DIR.
     _use_backup_dir

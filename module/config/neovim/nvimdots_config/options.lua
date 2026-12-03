@@ -1,5 +1,16 @@
 vim.g.editorconfig = 0
 
+-- WSL: pin the clipboard provider to xclip (WSLg syncs it with Windows).
+-- Auto-detection prefers win32yank.exe and errors E475 when it is not usable.
+if vim.fn.has("wsl") == 1 and vim.fn.executable("xclip") == 1 then
+	vim.g.clipboard = {
+		name = "xclip-wsl",
+		copy = { ["+"] = "xclip -selection clipboard -in", ["*"] = "xclip -selection primary -in" },
+		paste = { ["+"] = "xclip -selection clipboard -out", ["*"] = "xclip -selection primary -out" },
+		cache_enabled = 0,
+	}
+end
+
 local options = {
     autochdir = true, -- Change working directory to the file's directory
     cmdheight = 2, -- Height of the command line area

@@ -305,6 +305,111 @@ _use_backup_dir() {
     assert_success
 }
 
+# ── config.d drop-in layout + check_net helper ───────────────────────────────
+
+@test "template pulls in config.d/*.conf and the Include precedes any example block" {
+    _load_module
+    grep -qE '^Include config\.d/\*\.conf$' "${CONFIG_TEMPLATE_SRC}"
+    # The only live (uncommented) directive in the stub is the Include.
+    run grep -vE '^[[:space:]]*(#|$)' "${CONFIG_TEMPLATE_SRC}"
+    assert_success
+    [[ "${output}" == "Include config.d/*.conf" ]]
+}
+
+@test "install creates ~/.ssh/config.d with mode 700" {
+    _load_module
+    install
+    [[ -d "${HOME}/.ssh/config.d" ]]
+    [[ "$(stat -c '%a' "${HOME}/.ssh/config.d")" == "700" ]]
+}
+
+@test "install creates config.d even when an existing ~/.ssh/config is left untouched" {
+    _load_module
+    mkdir -p "${HOME}/.ssh"
+    printf 'Host foreign\n    HostName example.test\n' > "${HOME}/.ssh/config"
+    local _before; _before="$(cat "${HOME}/.ssh/config")"
+    run install
+    assert_success
+    [[ "$(cat "${HOME}/.ssh/config")" == "${_before}" ]]
+    [[ -d "${HOME}/.ssh/config.d" ]]
+}
+
+@test "install warns when an existing ~/.ssh/config has no Include for config.d" {
+    _load_module
+    mkdir -p "${HOME}/.ssh"
+    printf 'Host foreign\n' > "${HOME}/.ssh/config"
+    run install
+    assert_success
+    assert_output --partial "Include config.d/*.conf"
+}
+
+@test "install does not warn when the existing config already includes config.d" {
+    _load_module
+    mkdir -p "${HOME}/.ssh"
+    printf 'Include config.d/*.conf\nHost foreign\n' > "${HOME}/.ssh/config"
+    run install
+    assert_success
+    refute_output --partial "has no 'Include"
+}
+
+@test "install never edits or removes user fragments in config.d" {
+    _load_module
+    mkdir -p "${HOME}/.ssh/config.d"
+    printf 'Host mine\n' > "${HOME}/.ssh/config.d/10-mine.conf"
+    install
+    upgrade
+    [[ "$(cat "${HOME}/.ssh/config.d/10-mine.conf")" == "Host mine" ]]
+}
+
+@test "install deploys check_net and links it into ~/.local/bin" {
+    _load_module
+    install
+    [[ -x "${HOME}/.ssh/script/check_net" ]]
+    [[ -L "${HOME}/.local/bin/check_net" ]]
+    [[ "$(readlink "${HOME}/.local/bin/check_net")" == "${HOME}/.ssh/script/check_net" ]]
+}
+
+@test "install leaves a non-symlink ~/.local/bin/check_net alone" {
+    _load_module
+    mkdir -p "${HOME}/.local/bin"
+    printf '#!/bin/sh\n# mine\n' > "${HOME}/.local/bin/check_net"
+    run install
+    assert_success
+    [[ ! -L "${HOME}/.local/bin/check_net" ]]
+    grep -q "# mine" "${HOME}/.local/bin/check_net"
+}
+
+@test "check_net rejects bad usage with exit 2" {
+    run sh "${MODULE_DIR}/config/ssh/check_net"
+    assert_failure 2
+    run sh "${MODULE_DIR}/config/ssh/check_net" nope x
+    assert_failure 2
+}
+
+@test "check_net addr matches a local address prefix and rejects a foreign one" {
+    run sh "${MODULE_DIR}/config/ssh/check_net" addr 127.
+    assert_success
+    run sh "${MODULE_DIR}/config/ssh/check_net" addr 203.0.113.
+    assert_failure 1
+}
+
+@test "check_net carries no real host data (no SSID, no non-documentation IP)" {
+    run grep -nE '([0-9]{1,3}\.){3}[0-9]{1,3}' "${MODULE_DIR}/config/ssh/check_net"
+    assert_failure
+}
+
+@test "remove deletes check_net but keeps config.d fragments and keys" {
+    _load_module
+    install
+    printf 'Host mine\n' > "${HOME}/.ssh/config.d/10-mine.conf"
+    printf 'FAKE KEY MATERIAL\n' > "${HOME}/.ssh/id_ed25519"
+    remove
+    [[ ! -e "${HOME}/.ssh/script/check_net" ]]
+    [[ ! -e "${HOME}/.local/bin/check_net" ]]
+    [[ -f "${HOME}/.ssh/config.d/10-mine.conf" ]]
+    [[ -f "${HOME}/.ssh/id_ed25519" ]]
+}
+
 # ── Sidecar semantics (ADR-0001) ─────────────────────────────────────────────
 
 @test "install never touches state.json (ADR-0001 / AC-23 pattern)" {

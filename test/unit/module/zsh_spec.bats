@@ -272,10 +272,19 @@ _stub_zsh() {
     grep -Fq 'SHELL=/bin/zsh keychain' "${MODULE_DIR}/config/zsh/conf.d/20-keychain.zsh"
 }
 
-@test "rm function falls back to the real rm when trash-put is missing" {
+@test "rm function never falls back to the real rm (fish parity: no trash-put = error, files kept)" {
     local _f="${MODULE_DIR}/config/zsh/functions/rm"
     grep -Fq 'trash-put' "${_f}"
-    grep -Fq 'command rm' "${_f}"
+    # no executable `command rm` call (the hint inside the message is fine)
+    run grep -E '^[[:space:]]*(command )?rm\b' "${_f}"
+    assert_failure
+}
+
+@test "yazi removes its temp file through the rm function, like fish" {
+    local _f="${MODULE_DIR}/config/zsh/functions/yazi"
+    run grep -E 'command rm' "${_f}"
+    assert_failure
+    grep -Eq '^rm -f -- ' "${_f}"
 }
 
 @test "ctop function keeps the termbox-safe TERM + sudo -E + absolute path" {
@@ -1109,10 +1118,29 @@ ZSH
     _load_module
     _mock_install_edges
     mkdir -p "${HOME}/.cache/zsh"
-    : > "${HOME}/.cache/zsh/zcompdump-5.9"
+    : > "${HOME}/.cache/zsh/zcompdump-0.0-stale"
     run install
     assert_success
-    [[ ! -e "${HOME}/.cache/zsh/zcompdump-5.9" ]]
+    [[ ! -e "${HOME}/.cache/zsh/zcompdump-0.0-stale" ]]
+}
+
+@test "_warm_compdump pre-builds the compdump so the first shell is not cold" {
+    command -v zsh >/dev/null 2>&1 || skip "zsh not installed"
+    _real_zsh_home
+    _load_module
+    export HOME="${_ZHOME}"
+    : > "${HOME}/.cache-marker"
+    run _warm_compdump
+    assert_success
+    compgen -G "${_ZHOME}/.cache/zsh/zcompdump-*" >/dev/null
+}
+
+@test "_warm_compdump is never fatal when zsh fails" {
+    _scratch_home
+    _load_module
+    zsh() { return 1; }
+    run _warm_compdump
+    assert_success
 }
 
 @test "real zsh: PATH gets ~/.local/bin and ~/bin first (conf.d is not function-scoped)" {
@@ -1164,14 +1192,40 @@ ZSH
     assert_output "${_ZHOME}/src/demo"
 }
 
-@test "real zsh: rm falls back to the real rm when trash-put is absent" {
+@test "real zsh: rm without trash-put errors out and keeps the file (fish parity)" {
     _real_zsh_home
     : > "${_ZHOME}/victim"
     run _zsh_i <<ZSH
-rm ${_ZHOME}/victim
+rm ${_ZHOME}/victim; print rc=\$?
+ZSH
+    assert_output --partial "trash-put not found"
+    assert_output --partial "rc=127"
+    [[ -e "${_ZHOME}/victim" ]]
+}
+
+@test "real zsh: rm with trash-put delegates to it with the same arguments" {
+    _real_zsh_home
+    mkdir -p "${_ZHOME}/bin"
+    printf '#!/bin/sh\nprintf "TRASH:%%s\\n" "$*"\n' > "${_ZHOME}/bin/trash-put"
+    chmod +x "${_ZHOME}/bin/trash-put"
+    run _zsh_i <<'ZSH'
+rm -rf a b
 ZSH
     assert_success
-    [[ ! -e "${_ZHOME}/victim" ]]
+    assert_output --partial "TRASH:-rf a b"
+}
+
+@test "real zsh: yazi cleans its temp file via the rm function (trash-put)" {
+    _real_zsh_home
+    mkdir -p "${_ZHOME}/bin"
+    printf '#!/bin/sh\nprintf "TRASH:%%s\\n" "$*"\n' > "${_ZHOME}/bin/trash-put"
+    printf '#!/bin/sh\nexit 0\n' > "${_ZHOME}/bin/yazi"
+    chmod +x "${_ZHOME}/bin/trash-put" "${_ZHOME}/bin/yazi"
+    run _zsh_i <<'ZSH'
+yazi
+ZSH
+    assert_success
+    assert_output --regexp 'TRASH:-f -- .*yazi-cwd\.'
 }
 
 @test "real zsh: HISTFILE gets successful commands but never failed ones (sponge parity)" {
@@ -1199,6 +1253,42 @@ ZSH
     assert_output --partial "IN_MEMORY:false"
 }
 
+# Two interactive sessions share history live (fish-history-merge parity):
+# B's successful command shows up in A without either session exiting first,
+# and B's failed command never reaches HISTFILE nor A.
+@test "real zsh: history is shared live between two sessions" {
+    _real_zsh_home
+    local _fifo="${INIT_UBUNTU_TEST_SCRATCH}/a.fifo" _aout="${INIT_UBUNTU_TEST_SCRATCH}/a.out"
+    mkfifo "${_fifo}"
+    env -i HOME="${_ZHOME}" PATH="${PATH}" TERM=xterm-256color zsh -i < "${_fifo}" > "${_aout}" 2>&1 &
+    local _apid=$!
+    exec 7> "${_fifo}"
+    printf '%s\n' 'echo from_a' >&7
+    sleep 1
+    printf '%s\n' 'echo from_b' 'false' 'echo b_failed_marker_zzz' 'b_missing_cmd_zzz' 'exit 0' \
+        | env -i HOME="${_ZHOME}" PATH="${PATH}" TERM=xterm-256color zsh -i >/dev/null 2>&1
+    # B has exited, but A is still running: ask A for its history now.
+    cat >&7 <<'ZSH'
+print -r -- "HIST<<$(fc -ln 1)>>"
+ZSH
+    sleep 1
+    printf '%s\n' 'exit' >&7
+    exec 7>&-
+    wait "${_apid}" || true
+    grep -Fq 'echo from_b' "${_aout}"
+    run grep -Fq 'b_missing_cmd_zzz' "${_ZHOME}/.zsh_history"
+    assert_failure
+}
+
+@test "real zsh: a successful command reaches HISTFILE before the session exits" {
+    _real_zsh_home
+    # stdin-fed (not -c) so zshaddhistory/precmd run for every line
+    run bash -c 'printf "%s\n" "echo marker_live_zzz" "print -r -- ON_DISK=\$(grep -c marker_live_zzz \"\$HISTFILE\")" "exit 0" \
+        | env -i HOME="$1" PATH="$PATH" TERM=xterm-256color zsh -i 2>&1' _ "${_ZHOME}"
+    assert_success
+    assert_output --partial "ON_DISK=1"
+}
+
 @test "real zsh: the history hook preserves \$? for the prompt" {
     _real_zsh_home
     run _zsh_i <<'ZSH'
@@ -1217,6 +1307,41 @@ ZSH
     assert_output --partial "usage: tmuxp-ssh"
     run _zsh_i <<'ZSH'
 tmuxp-ssh -w /abs host
+ZSH
+    assert_output --partial "workspace must be a path relative to remote home"
+}
+
+@test "real zsh: tmuxp-ssh passes --workspace=sub, --workspace sub, -w sub and -wsub identically" {
+    _real_zsh_home
+    mkdir -p "${_ZHOME}/bin"
+    cat > "${_ZHOME}/bin/tmuxp" <<'STUB'
+#!/bin/sh
+printf 'WS=[%s] S=[%s] T=[%s]\n' "$REMOTE_WORKSPACE" "$SESSION_NAME" "$SSH_TARGET"
+STUB
+    chmod +x "${_ZHOME}/bin/tmuxp"
+    local _form
+    for _form in '--workspace=sub' '--workspace sub' '-w sub' '-wsub'; do
+        run _zsh_i <<ZSH
+tmuxp-ssh -d ${_form} my.host
+ZSH
+        assert_success
+        assert_output "WS=[sub] S=[my_host] T=[my.host]"
+    done
+    # flag after the positionals, explicit session name, empty default
+    run _zsh_i <<'ZSH'
+tmuxp-ssh my.host sess --workspace=a/b -d
+ZSH
+    assert_output "WS=[a/b] S=[sess] T=[my.host]"
+    run _zsh_i <<'ZSH'
+tmuxp-ssh -d my.host
+ZSH
+    assert_output "WS=[] S=[my_host] T=[my.host]"
+}
+
+@test "real zsh: tmuxp-ssh rejects an absolute workspace given as --workspace=/x" {
+    _real_zsh_home
+    run _zsh_i <<'ZSH'
+tmuxp-ssh --workspace=/abs host
 ZSH
     assert_output --partial "workspace must be a path relative to remote home"
 }

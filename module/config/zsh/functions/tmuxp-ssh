@@ -1,6 +1,25 @@
 # Load tmuxp remote_template with SESSION_NAME, SSH_TARGET and REMOTE_WORKSPACE
-local -a _flag_detach _flag_workspace
-zparseopts -D -E d=_flag_detach -detach=_flag_detach w:=_flag_workspace -workspace:=_flag_workspace || return
+# Flags (fish argparse parity): -d/--detach, -w X / -wX / --workspace X / --workspace=X.
+# Unknown options are passed through as positionals (fish: argparse -i).
+local detach=0 workspace=""
+local -a pos
+while (( $# )); do
+    case "$1" in
+        -d|--detach) detach=1 ;;
+        -w|--workspace)
+            if (( $# < 2 )); then
+                echo "tmuxp-ssh: option requires an argument -- $1" >&2
+                return 1
+            fi
+            workspace="$2"; shift ;;
+        --workspace=*) workspace="${1#--workspace=}" ;;
+        -w?*) workspace="${1#-w}" ;;
+        --) shift; pos+=("$@"); break ;;
+        *) pos+=("$1") ;;
+    esac
+    shift
+done
+set -- "${pos[@]}"
 
 if (( $# < 1 )); then
     echo "usage: tmuxp-ssh [-d] [-w <path>] <ssh_target> [session_name]" >&2
@@ -10,7 +29,6 @@ fi
 
 local target="$1"
 local session="${2:-${target//./_}}"
-local workspace="${_flag_workspace[-1]:-}"
 
 if [[ "$workspace" == [/~]* || "$workspace" == *'$'* ]]; then
     echo "tmuxp-ssh: workspace must be a path relative to remote home (no leading / or ~, no \$VAR); got '$workspace'" >&2
@@ -19,6 +37,6 @@ fi
 
 env SESSION_NAME="$session" SSH_TARGET="$target" REMOTE_WORKSPACE="$workspace" tmuxp load -d remote_template || return
 
-if (( ! ${#_flag_detach} )); then
+if (( ! detach )); then
     tmux attach -t "$session"
 fi

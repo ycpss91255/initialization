@@ -5,4 +5,5 @@ command yazi "$@" --cwd-file="$tmp"
 if cwd="$(command cat -- "$tmp")" && [[ -n "$cwd" && "$cwd" != "$PWD" ]]; then
     cd -- "$cwd"
 fi
-command rm -f -- "$tmp"
+# Like fish: go through the rm function (trash-put), not the real rm.
+rm -f -- "$tmp"

@@ -27,6 +27,16 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   gave a `#` line the indent of the line above it. The overlay now keeps `#`
   and `Host` / `Match` lines at column 0 and indents options one level
   (`event.lua`).
+- **`gc` / `gb` did nothing or commented a single line in the Neovim overlay.**
+  Two causes: upstream binds the Comment.nvim `<Plug>` targets with
+  `:with_noremap()`, which cannot resolve `<Plug>`, and it loads Comment.nvim on
+  `CursorHold`, which does not fire during a visual selection or right after
+  startup. The overlay re-declares the four mappings without `noremap`
+  (`keymap/editor.lua`) and loads the plugin on `BufReadPost` / `BufNewFile`
+  (`plugins/editor.lua`). A third cause: for filetypes without a treesitter
+  parser (`sshconfig`, `conf`) Comment.nvim's fallback raised an error shown as
+  `[Comment.nvim] nil`; `configs/comment.lua` makes the pre-hook fall back to
+  the buffer's `commentstring`.
 - **`fish` module nested its config as `~/.config/fish/fish/` when
   `~/.config/fish` already existed.** `cp -r <src> <existing-dir>` copies the
   source into the directory, so `config.fish` was never loaded. `install` now

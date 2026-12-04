@@ -421,6 +421,21 @@ _mock_fisher_and_chsh() {
 
 # ── install: config drop + fisher + chsh chain ───────────────────────────────
 
+@test "install merges into a pre-existing ~/.config/fish without nesting" {
+    _scratch_home
+    _load_module
+    _mock_apt_defaults
+    _mock_fisher_and_chsh
+    _mock_backup_file
+    mkdir -p "${HOME}/.config/fish/conf.d"
+    printf '%s\n' '# other tool' > "${HOME}/.config/fish/conf.d/other.fish"
+    run install
+    assert_success
+    [[ -f "${HOME}/.config/fish/config.fish" ]]
+    [[ ! -e "${HOME}/.config/fish/fish" ]]
+    [[ -f "${HOME}/.config/fish/conf.d/other.fish" ]]
+}
+
 @test "install drops the repo fish config into ~/.config/fish" {
     _scratch_home
     _load_module

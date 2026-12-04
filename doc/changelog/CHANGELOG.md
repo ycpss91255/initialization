@@ -29,7 +29,7 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   `~/.zshrc` (existing content kept; purge removes only that line). No
   oh-my-zsh. The default shell is **not** changed unless
   `INIT_UBUNTU_ZSH_CHSH=1`. The config mirrors `module/config/fish`: PATH /
-  `EDITOR` / `PROJECT_PATHS`, keychain, aliases, the fzf.fish key bindings as zle widgets (Ctrl-Alt-F/L/S/P, Ctrl-R, Ctrl-V; see `doc/guide/zsh.md`), zoxide, a
+  `EDITOR` / `PROJECT_PATHS`, keychain, aliases, the fzf.fish key bindings as zle widgets (Ctrl-Alt-F/L/S/P, Ctrl-R, Ctrl-V; see `doc/guide/zsh.md`; fzf's stock Ctrl-T / Alt-C / `**` completion are not bound because fish has none of them, and Ctrl-V is no longer `quoted-insert`, pasting is unaffected), zoxide, a
   sponge-style history (failed commands stay in the session but are not saved),
   fish-like Up/Down prefix search, the 15 functions (`efc`/`sfc`/`ehk` become
   `ezc`/`szc`/`ezk`; `upto` and `pj` replace the fish plugins) and zsh

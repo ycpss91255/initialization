@@ -22,9 +22,20 @@ Same set as the fish config's fzf.fish defaults, written as small zle widgets
 | Ctrl-Alt-P | processes | pids |
 | Ctrl-V | shell variables, preview value/type; `$HO` + Ctrl-V gives `$HOME` | names |
 
-Not bound: fzf's stock Ctrl-T / Alt-C / `**` completion (fish has none).
-Ctrl-V is no longer `quoted-insert`; pasting is not affected because
-terminals paste through bracketed paste, not the Ctrl-V key.
+**Removed / changed compared with a stock zsh + fzf setup** (this is what fish
+does too):
+
+- **Ctrl-T, Alt-C and `**<Tab>` completion are not bound.** They come from
+  `fzf --zsh`, which this config no longer loads; fzf.fish has no such
+  bindings. Use Ctrl-Alt-F instead of Ctrl-T, and `z`/zoxide instead of Alt-C.
+  To get them back, add `source <(fzf --zsh)` (fzf >= 0.48) to your own
+  `~/.zshrc` after the marker line; it will override Ctrl-R with fzf's version.
+- **Ctrl-V is no longer `quoted-insert`** (it inserted the next key literally; add
+  `bindkey '^[^V' quoted-insert` to your `~/.zshrc` if you need it). Pasting is not affected: terminals paste
+  through bracketed paste, not the Ctrl-V key.
+- Flow control is off (`unsetopt FLOW_CONTROL`) so Ctrl-Alt-S reaches zsh;
+  Ctrl-S / Ctrl-Q no longer freeze/unfreeze the terminal.
+
 Ctrl-Alt-<letter> is sent as `ESC` + control character by xterm-style
 terminals (Windows Terminal/WSL included); the CSI-u forms are bound too.
 

@@ -22,6 +22,12 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **`fish` module nested its config as `~/.config/fish/fish/` when
+  `~/.config/fish` already existed.** `cp -r <src> <existing-dir>` copies the
+  source into the directory, so `config.fish` was never loaded. `install` now
+  merges the contents (`cp -a <src>/. <dir>/`) and keeps unrelated files such
+  as other tools' `conf.d` snippets.
+
 - **`neovim` module laid the nvimdots config out wrongly.** `install` copied
   `module/config/neovim` verbatim into `~/.config/nvim`, which left no
   `init.lua`. It now clones upstream nvimdots at a pinned commit

@@ -22,6 +22,12 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **`fish` module failed to install `patrickf1/fzf.fish` on a fresh machine.**
+  The shipped `module/config/fish/conf.d/fzf.fish` is a copy of the plugin's own
+  file, so fisher refused with "please remove or move conflicting files first"
+  and only 8 of 9 plugins were installed. The copy is removed; the plugin
+  provides the file itself.
+
 - **`fish` module nested its config as `~/.config/fish/fish/` when
   `~/.config/fish` already existed.** `cp -r <src> <existing-dir>` copies the
   source into the directory, so `config.fish` was never loaded. `install` now

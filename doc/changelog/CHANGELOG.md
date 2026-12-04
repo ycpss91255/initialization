@@ -28,7 +28,10 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   `CursorHold`, which does not fire during a visual selection or right after
   startup. The overlay re-declares the four mappings without `noremap`
   (`keymap/editor.lua`) and loads the plugin on `BufReadPost` / `BufNewFile`
-  (`plugins/editor.lua`).
+  (`plugins/editor.lua`). A third cause: for filetypes without a treesitter
+  parser (`sshconfig`, `conf`) Comment.nvim's fallback raised an error shown as
+  `[Comment.nvim] nil`; `configs/comment.lua` makes the pre-hook fall back to
+  the buffer's `commentstring`.
 - **`neovim` module laid the nvimdots config out wrongly.** `install` copied
   `module/config/neovim` verbatim into `~/.config/nvim`, which left no
   `init.lua`. It now clones upstream nvimdots at a pinned commit

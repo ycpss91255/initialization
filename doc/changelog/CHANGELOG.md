@@ -22,11 +22,13 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
-- **Visual-mode `gc` / `gb` did not comment the whole selection in the Neovim
-  overlay.** Upstream nvimdots binds the Comment.nvim `<Plug>` targets with
-  `:with_noremap()`, which cannot resolve `<Plug>`. The overlay
-  (`keymap/editor.lua`) re-declares the four mappings without `noremap`.
-
+- **`gc` / `gb` did nothing or commented a single line in the Neovim overlay.**
+  Two causes: upstream binds the Comment.nvim `<Plug>` targets with
+  `:with_noremap()`, which cannot resolve `<Plug>`, and it loads Comment.nvim on
+  `CursorHold`, which does not fire during a visual selection or right after
+  startup. The overlay re-declares the four mappings without `noremap`
+  (`keymap/editor.lua`) and loads the plugin on `BufReadPost` / `BufNewFile`
+  (`plugins/editor.lua`).
 - **`neovim` module laid the nvimdots config out wrongly.** `install` copied
   `module/config/neovim` verbatim into `~/.config/nvim`, which left no
   `init.lua`. It now clones upstream nvimdots at a pinned commit

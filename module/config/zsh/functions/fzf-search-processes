@@ -1,0 +1,19 @@
+# Ctrl-Alt-P: search running processes, replace the current token with the
+# selected pids (fish: _fzf_search_processes).
+local token sel rc line ps_bin fmt
+local -a pids
+fzf-token get; token="$REPLY"
+ps_bin="${commands[ps]:-ps}"
+fmt='pid,ppid=PARENT,user,%cpu,rss=RSS_IN_KB,start=START_TIME,args'
+sel="$(command "$ps_bin" -A -opid,args \
+    | fzf-wrapper --multi --prompt="Processes> " --query="$token" --ansi --header-lines=1 \
+        --preview="$ps_bin -o '$fmt' -p {1} || echo 'Cannot preview {1} because it exited.'" \
+        --preview-window="bottom:4:wrap")"
+rc=$?
+if (( rc == 0 )) && [[ -n "$sel" ]]; then
+    for line in "${(@f)sel}"; do
+        pids+=("${${(z)line}[1]}")
+    done
+    fzf-token put "${(j: :)pids}"
+fi
+zle reset-prompt

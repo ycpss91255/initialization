@@ -1,0 +1,32 @@
+# Ctrl-Alt-F: search the current directory, replace the current token with the
+# selected paths (fish: _fzf_search_directory).
+local token expanded name val sel rc
+local -a paths_out fzf_args
+fzf-token get; token="$REPLY"
+
+# expanded token: unquote, ~ and $VAR (no command substitution)
+expanded="${(Q)token}"
+expanded="${expanded/#\~/$HOME}"
+while [[ "$expanded" =~ '\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?' ]]; do
+    name="${match[1]}"; val="${(P)name}"
+    expanded="${expanded/${MATCH}/$val}"
+done
+
+fzf_args=(--multi --ansi)
+if [[ "$expanded" == */ && -d "$expanded" ]]; then
+    # limit the search to that directory; results get the directory prepended
+    sel="$(fzf-list-paths "$expanded" | fzf-wrapper --prompt="Directory $expanded> " \
+        --preview="zsh ${(q)ZSH_CONFIG_DIR}/fzf-preview.zsh file ${(q)expanded}{}" "${fzf_args[@]}")"
+    rc=$?
+    paths_out=("${(@)${(@f)sel}/#/$expanded}")
+else
+    sel="$(fzf-list-paths | fzf-wrapper --prompt="Directory> " --query="$expanded" \
+        --preview="zsh ${(q)ZSH_CONFIG_DIR}/fzf-preview.zsh file {}" "${fzf_args[@]}")"
+    rc=$?
+    paths_out=("${(@f)sel}")
+fi
+
+if (( rc == 0 )) && [[ -n "$sel" ]]; then
+    fzf-token put "${(j: :)${(@q)paths_out}}"
+fi
+zle reset-prompt

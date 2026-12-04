@@ -1,0 +1,11 @@
+# Candidate paths for the directory widget; $1 = base directory (optional).
+# fd as in fzf.fish (Debian installs it as fdfind), plain find as a fallback.
+local fd_bin="${commands[fdfind]:-${commands[fd]:-}}"
+if [[ -n "$fd_bin" ]]; then
+    if [[ -n "$1" ]]; then command "$fd_bin" --color=always --base-directory="$1" 2>/dev/null
+    else command "$fd_bin" --color=always 2>/dev/null; fi
+else
+    ( [[ -z "$1" ]] || builtin cd -- "$1" ) \
+        && command find . -mindepth 1 \( -name .git -prune \) -o -print 2>/dev/null \
+        | command sed 's|^\./||'
+fi

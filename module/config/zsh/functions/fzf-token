@@ -1,0 +1,24 @@
+# Current-token helpers for the fzf widgets (fish: commandline --current-token).
+#   fzf-token get   sets REPLY to the raw token under the cursor and remembers
+#                   the text around it
+#   fzf-token put T replaces that token with T, cursor right after it
+# The token is the shell word ending at the cursor plus the rest of the word
+# after it; both are empty when the cursor sits between words.
+case "$1" in
+    get)
+        local left="" right="${RBUFFER%%[[:space:]]*}"
+        if [[ -n "$LBUFFER" && "$LBUFFER" != *[[:space:]] ]]; then
+            local -a w
+            w=(${(z)LBUFFER})
+            left="${w[-1]}"
+            # an unbalanced quote makes (z) return the whole tail: fall back
+            [[ "$LBUFFER" == *"$left" ]] || left="${LBUFFER##*[[:space:]]}"
+        fi
+        typeset -g _fzf_tok_pre="${LBUFFER%$left}" _fzf_tok_post="${RBUFFER#$right}"
+        REPLY="$left$right"
+        ;;
+    put)
+        LBUFFER="${_fzf_tok_pre}${2}"
+        RBUFFER="${_fzf_tok_post}"
+        ;;
+esac

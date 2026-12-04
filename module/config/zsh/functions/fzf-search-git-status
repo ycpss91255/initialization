@@ -1,0 +1,24 @@
+# Ctrl-Alt-S: search git status, replace the current token with the selected
+# paths (fish: _fzf_search_git_status).
+local token sel rc line
+local -a cleaned
+fzf-token get; token="$REPLY"
+if ! git rev-parse --git-dir >/dev/null 2>&1; then
+    zle -M "fzf-search-git-status: Not in a git repository."
+    return 0
+fi
+sel="$(command git -c color.status=always status --short \
+    | fzf-wrapper --ansi --multi --prompt="Git Status> " --query="$token" \
+        --preview="zsh ${(q)ZSH_CONFIG_DIR}/fzf-preview.zsh changed {}" --nth='2..')"
+rc=$?
+if (( rc == 0 )) && [[ -n "$sel" ]]; then
+    for line in "${(@f)sel}"; do
+        if [[ "${line[1]}" == R ]]; then
+            cleaned+=("${line##*-> }")      # "R  old -> new": keep the new path
+        else
+            cleaned+=("${line[4,-1]}")
+        fi
+    done
+    fzf-token put "${(j: :)cleaned}"
+fi
+zle reset-prompt

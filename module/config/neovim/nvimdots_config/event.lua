@@ -8,7 +8,7 @@ end
 -- sshconfig: the bundled indent script gives a `#` line the indent of the line
 -- above it, so a comment typed under an indented option stays indented and the
 -- next comment drifts with it. Keep comments and Host/Match at column 0, and
--- skip comment lines when looking for the line above. Scheduled because the
+-- make a line typed right after a comment line up with it. Scheduled because the
 -- treesitter indentexpr is applied after FileType and would override it.
 _G.sshconfig_indent = function(lnum)
 	local cur = vim.fn.getline(lnum)
@@ -16,14 +16,15 @@ _G.sshconfig_indent = function(lnum)
 		return 0
 	end
 	local prev = vim.fn.prevnonblank(lnum - 1)
-	while prev > 0 and vim.fn.getline(prev):match("^%s*#") do
-		prev = vim.fn.prevnonblank(prev - 1)
-	end
 	if prev == 0 then
 		return 0
 	end
-	local line = vim.fn.getline(prev):lower()
-	if line:match("^%s*host%s") or line:match("^%s*match%s") then
+	local line = vim.fn.getline(prev)
+	if line:match("^%s*#") then
+		-- A line typed right after a comment lines up with that comment.
+		return vim.fn.indent(prev)
+	end
+	if line:lower():match("^%s*host%s") or line:lower():match("^%s*match%s") then
 		return vim.fn.shiftwidth()
 	end
 	return vim.fn.indent(prev)

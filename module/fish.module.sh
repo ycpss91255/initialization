@@ -84,8 +84,12 @@ _install_fish_config() {
     if [[ -d "${HOME}/.config/fish" ]] && declare -F backup_file >/dev/null 2>&1; then
         backup_file "${HOME}/.config/fish" || true
     fi
-    mkdir -p "${HOME}/.config"
-    cp -r "${_src}" "${HOME}/.config/fish"
+    # Merge the contents into ~/.config/fish. `cp -r <src> <existing-dir>` would
+    # nest the tree as ~/.config/fish/fish (fish itself or another tool, e.g.
+    # herdr's conf.d snippet, usually creates the dir first), leaving
+    # config.fish unloaded.
+    mkdir -p "${HOME}/.config/fish"
+    cp -a "${_src}/." "${HOME}/.config/fish/"
     log_info "[${NAME}] dropped fish config -> ${HOME}/.config/fish"
 }
 

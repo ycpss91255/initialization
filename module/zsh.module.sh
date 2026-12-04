@@ -85,6 +85,7 @@ install() {
     _install_zsh_config
     _install_zsh_completions
     _wire_zshrc
+    _warm_compdump
     _maybe_switch_default_shell_to_zsh
 }
 
@@ -92,6 +93,7 @@ upgrade() {
     module_default_apt_upgrade || return $?
     module_dryrun_guard upgrade "update zsh-completions clone" && return 0
     _install_zsh_completions
+    _warm_compdump
 }
 
 # purge: archetype purge (apt purge + CONFIG_PATHS), then drop the rc marker.
@@ -130,10 +132,19 @@ _install_zsh_config() {
     else
         log_warn "[${NAME}] claude session helper missing: ${_helper} (claude-ls / claude-rm disabled)"
     fi
-    # A fresh compdump is trusted for 24h (compinit -C): drop it so completions
-    # shipped by this (re)install register on the next shell start.
-    rm -f "${HOME}"/.cache/zsh/zcompdump-*
     log_info "[${NAME}] dropped zsh config -> ${_dst}"
+}
+
+# Rebuild the compdump now (inside ~/.cache/zsh only) so the first interactive
+# shell does not pay the ~1s cold compinit. A fresh dump is trusted for 24h
+# (compinit -C), so drop the old one first: completions shipped by this
+# (re)install must register. Needs the wired ~/.zshrc; never fatal.
+_warm_compdump() {
+    rm -f "${HOME}"/.cache/zsh/zcompdump-*
+    command -v zsh >/dev/null 2>&1 || return 0
+    zsh -i -c 'exit' </dev/null >/dev/null 2>&1 \
+        || log_warn "[${NAME}] compdump pre-warm failed (first shell will build it)"
+    return 0
 }
 
 _install_zsh_completions() {

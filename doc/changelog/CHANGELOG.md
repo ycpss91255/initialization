@@ -42,6 +42,33 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **`fish` module failed to install `patrickf1/fzf.fish` on a fresh machine.**
+  The shipped `module/config/fish/conf.d/fzf.fish` is a copy of the plugin's own
+  file, so fisher refused with "please remove or move conflicting files first"
+  and only 8 of 9 plugins were installed. The copy is removed; the plugin
+  provides the file itself.
+
+- **Comment lines in `sshconfig` buffers drifted inward in the Neovim overlay.**
+  The bundled indent script (and treesitter's `indentexpr`, applied later)
+  gave a `#` line the indent of the line above it. The overlay now keeps `#`
+  and `Host` / `Match` lines at column 0 and indents options one level
+  (`event.lua`).
+- **`gc` / `gb` did nothing or commented a single line in the Neovim overlay.**
+  Two causes: upstream binds the Comment.nvim `<Plug>` targets with
+  `:with_noremap()`, which cannot resolve `<Plug>`, and it loads Comment.nvim on
+  `CursorHold`, which does not fire during a visual selection or right after
+  startup. The overlay re-declares the four mappings without `noremap`
+  (`keymap/editor.lua`) and loads the plugin on `BufReadPost` / `BufNewFile`
+  (`plugins/editor.lua`). A third cause: for filetypes without a treesitter
+  parser (`sshconfig`, `conf`) Comment.nvim's fallback raised an error shown as
+  `[Comment.nvim] nil`; `configs/comment.lua` makes the pre-hook fall back to
+  the buffer's `commentstring`.
+- **`fish` module nested its config as `~/.config/fish/fish/` when
+  `~/.config/fish` already existed.** `cp -r <src> <existing-dir>` copies the
+  source into the directory, so `config.fish` was never loaded. `install` now
+  merges the contents (`cp -a <src>/. <dir>/`) and keeps unrelated files such
+  as other tools' `conf.d` snippets.
+
 - **`neovim` module laid the nvimdots config out wrongly.** `install` copied
   `module/config/neovim` verbatim into `~/.config/nvim`, which left no
   `init.lua`. It now clones upstream nvimdots at a pinned commit

@@ -22,6 +22,12 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **Comment lines in `sshconfig` buffers drifted inward in the Neovim overlay.**
+  The bundled indent script (and treesitter's `indentexpr`, applied later)
+  gave a `#` line the indent of the line above it. The overlay now keeps `#`
+  and `Host` / `Match` lines at column 0 and indents options one level
+  (`event.lua`).
+
 - **`neovim` module laid the nvimdots config out wrongly.** `install` copied
   `module/config/neovim` verbatim into `~/.config/nvim`, which left no
   `init.lua`. It now clones upstream nvimdots at a pinned commit

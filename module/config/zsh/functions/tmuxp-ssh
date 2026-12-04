@@ -1,11 +1,38 @@
 # Load tmuxp remote_template with SESSION_NAME, SSH_TARGET and REMOTE_WORKSPACE
-# Flags (fish argparse parity): -d/--detach, -w X / -wX / --workspace X / --workspace=X.
+# Flags (fish argparse parity): -d/--detach, -w X / -wX / --workspace X / --workspace=X,
+# and clusters such as -dw X / -dwX.
 # Unknown options are passed through as positionals (fish: argparse -i).
 local detach=0 workspace=""
 local -a pos
 while (( $# )); do
     case "$1" in
         -d|--detach) detach=1 ;;
+        # Clustered short flags (fish argparse parity): -dw sub, -dwsub, -dd.
+        # Only d and w are known; any other cluster is passed through as-is.
+        -[dw][dw]*|-d[!-]*|-w?*)
+            local _cl="${1#-}" _ch _ok=1 _i
+            for (( _i = 1; _i <= ${#_cl}; _i++ )); do
+                _ch="${_cl[_i]}"
+                [[ "$_ch" == [dw] ]] || { _ok=0; break; }
+                [[ "$_ch" == w ]] && break
+            done
+            if (( ! _ok )); then pos+=("$1"); shift; continue; fi
+            for (( _i = 1; _i <= ${#_cl}; _i++ )); do
+                _ch="${_cl[_i]}"
+                if [[ "$_ch" == d ]]; then
+                    detach=1
+                else
+                    workspace="${_cl[_i+1,-1]}"
+                    if [[ -z "$workspace" ]]; then
+                        if (( $# < 2 )); then
+                            echo "tmuxp-ssh: option requires an argument -- w" >&2
+                            return 1
+                        fi
+                        workspace="$2"; shift
+                    fi
+                    break
+                fi
+            done ;;
         -w|--workspace)
             if (( $# < 2 )); then
                 echo "tmuxp-ssh: option requires an argument -- $1" >&2
@@ -13,7 +40,6 @@ while (( $# )); do
             fi
             workspace="$2"; shift ;;
         --workspace=*) workspace="${1#--workspace=}" ;;
-        -w?*) workspace="${1#-w}" ;;
         --) shift; pos+=("$@"); break ;;
         *) pos+=("$1") ;;
     esac

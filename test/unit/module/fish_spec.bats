@@ -436,6 +436,12 @@ _mock_fisher_and_chsh() {
     [[ -f "${HOME}/.config/fish/conf.d/other.fish" ]]
 }
 
+@test "shipped fish config does not carry files that fisher plugins own" {
+    # A repo copy of conf.d/fzf.fish makes `fisher install patrickf1/fzf.fish`
+    # abort with "please remove or move conflicting files first".
+    [[ ! -e "${MODULE_DIR}/config/fish/conf.d/fzf.fish" ]]
+}
+
 @test "install drops the repo fish config into ~/.config/fish" {
     _scratch_home
     _load_module

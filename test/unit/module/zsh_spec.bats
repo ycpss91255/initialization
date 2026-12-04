@@ -1265,7 +1265,12 @@ import os, pty, re, select, time
 def S():
     pid, fd = pty.fork()
     if pid == 0:
-        os.execvpe("zsh", ["zsh", "-i"], {"HOME": os.environ["ZHOME"], "PATH": os.environ["PATH"], "TERM": "xterm"})
+        # Never inherit the caller cwd (the repo root): a .git there
+        # changes what the git widgets see. Start in the scratch HOME instead,
+        # and stop git from looking above it.
+        os.chdir(os.environ["ZHOME"])
+        os.execvpe("zsh", ["zsh", "-i"], {"HOME": os.environ["ZHOME"], "PATH": os.environ["PATH"], "TERM": "xterm",
+                                          "GIT_CEILING_DIRECTORIES": os.path.dirname(os.environ["ZHOME"])})
     def rd(t):
         out = b""; end = time.time() + t
         while time.time() < end:
@@ -1444,9 +1449,8 @@ PY
     assert_success
 }
 
-@test "real zsh (pty): outside a git repo the git widgets leave the line alone" {
-    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
-    _real_zsh_home; _fzf_stub
+_assert_git_widget_noop_outside_repo() {
+    _fzf_stub
     rm -f "${_ZHOME}/fzf.args"
     run _zsh_pty <<'PY'
 a = S()
@@ -1456,6 +1460,24 @@ assert not os.path.exists(os.environ["ZHOME"] + "/fzf.args")
 a.close()
 PY
     assert_success
+}
+
+@test "real zsh (pty): outside a git repo the git widgets leave the line alone" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home
+    _assert_git_widget_noop_outside_repo
+}
+
+# Regression: the pty used to inherit bats' cwd (the repo root). With a .git in
+# the caller's cwd, as in any ordinary clone, the result must not change.
+@test "real zsh (pty): pty tests do not depend on the caller's cwd being a git repo" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    command -v git >/dev/null 2>&1 || skip "git not installed"
+    _real_zsh_home
+    git init -q "${INIT_UBUNTU_TEST_SCRATCH}/callercwd"
+    cd "${INIT_UBUNTU_TEST_SCRATCH}/callercwd"
+    [[ -d .git ]]
+    _assert_git_widget_noop_outside_repo
 }
 
 @test "real zsh (pty): Ctrl-Alt-P inserts the pid, Ctrl-V keeps the \$ and inserts the name" {

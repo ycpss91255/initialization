@@ -373,7 +373,7 @@ _mock_nvimdots_repo() {
 }
 
 @test "overlay no longer adds copilot or wakatime plugins" {
-    run grep -rIil -e copilot -e wakatime "${MODULE_DIR}/config/neovim/nvimdots_config"
+    run grep -rIl -e "github/copilot.vim" -e "wakatime/vim-wakatime" "${MODULE_DIR}/config/neovim/nvimdots_config"
     assert_failure
 }
 

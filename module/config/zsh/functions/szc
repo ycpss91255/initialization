@@ -1,0 +1,9 @@
+# Source zsh config
+local _file="$HOME/.config/zsh/.zshrc"
+
+if [[ ! -f "$_file" ]]; then
+    printf '%s is not found.\n' "$_file"
+    return 1
+fi
+
+source "$_file" && printf 'Sourced %s\n' "$_file"

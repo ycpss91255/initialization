@@ -1,0 +1,24 @@
+# Load tmuxp remote_template with SESSION_NAME, SSH_TARGET and REMOTE_WORKSPACE
+local -a _flag_detach _flag_workspace
+zparseopts -D -E d=_flag_detach -detach=_flag_detach w:=_flag_workspace -workspace:=_flag_workspace || return
+
+if (( $# < 1 )); then
+    echo "usage: tmuxp-ssh [-d] [-w <path>] <ssh_target> [session_name]" >&2
+    echo "  -w, --workspace <path>  Subdir under remote home (default: '')" >&2
+    return 1
+fi
+
+local target="$1"
+local session="${2:-${target//./_}}"
+local workspace="${_flag_workspace[-1]:-}"
+
+if [[ "$workspace" == [/~]* || "$workspace" == *'$'* ]]; then
+    echo "tmuxp-ssh: workspace must be a path relative to remote home (no leading / or ~, no \$VAR); got '$workspace'" >&2
+    return 1
+fi
+
+env SESSION_NAME="$session" SSH_TARGET="$target" REMOTE_WORKSPACE="$workspace" tmuxp load -d remote_template || return
+
+if (( ! ${#_flag_detach} )); then
+    tmux attach -t "$session"
+fi

@@ -1,0 +1,27 @@
+# Build and run the docker container: ./build.sh then ./run.sh
+local _script_dir="${1:-$(pwd -P)}"
+local _script _build_script="$_script_dir/build.sh" _run_script="$_script_dir/run.sh"
+
+for _script in "$_build_script" "$_run_script"; do
+    if [[ ! -x "$_script" ]]; then
+        printf '%s is not found or not executable.\n' "$_script"
+        return 1
+    fi
+done
+
+docker system prune -f || {
+    printf 'Docker system prune failed.\n'
+    return 1
+}
+
+"$_build_script" || {
+    printf '%s run failed.\n' "$_build_script"
+    return 1
+}
+
+clear
+
+"$_run_script" || {
+    printf '%s run failed.\n' "$_run_script"
+    return 1
+}

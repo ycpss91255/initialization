@@ -1,0 +1,8 @@
+# yazi that cd's to the directory you quit in
+local tmp cwd
+tmp="$(mktemp -t "yazi-cwd.XXXXXX")"
+command yazi "$@" --cwd-file="$tmp"
+if cwd="$(command cat -- "$tmp")" && [[ -n "$cwd" && "$cwd" != "$PWD" ]]; then
+    cd -- "$cwd"
+fi
+command rm -f -- "$tmp"

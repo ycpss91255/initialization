@@ -1,0 +1,7 @@
+# Interactive rm goes to the trash (fish: rm.fish). Falls back to the real rm
+# when trash-cli is missing instead of breaking `rm` outright.
+if (( $+commands[trash-put] )); then
+    trash-put "$@"
+else
+    command rm "$@"
+fi

@@ -1,0 +1,2 @@
+# ctop with TERM fixed for tmux (avoids termbox panic)
+TERM=screen-256color sudo -E /usr/local/bin/ctop "$@"

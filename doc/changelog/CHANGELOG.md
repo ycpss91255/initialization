@@ -22,6 +22,11 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **Comment lines in `sshconfig` buffers drifted inward in the Neovim overlay.**
+  The bundled indent script (and treesitter's `indentexpr`, applied later)
+  gave a `#` line the indent of the line above it. The overlay now keeps `#`
+  and `Host` / `Match` lines at column 0 and indents options one level
+  (`event.lua`).
 - **`gc` / `gb` did nothing or commented a single line in the Neovim overlay.**
   Two causes: upstream binds the Comment.nvim `<Plug>` targets with
   `:with_noremap()`, which cannot resolve `<Plug>`, and it loads Comment.nvim on

@@ -1253,31 +1253,82 @@ ZSH
     assert_output --partial "IN_MEMORY:false"
 }
 
-# Two interactive sessions share history live (fish-history-merge parity):
-# B's successful command shows up in A without either session exiting first,
-# and B's failed command never reaches HISTFILE nor A.
-@test "real zsh: history is shared live between two sessions" {
+# Driven through a real pty: SHARE_HISTORY imports other sessions' lines and
+# Up / prefix search run inside zle, neither happens without a terminal.
+# Python's pty module is the only dependency (skipped when python3 is absent).
+_zsh_pty() {
+    ZHOME="${_ZHOME}" python3 -I -c "${_ZSH_PTY_LIB}"$'\n'"$(cat)"
+}
+
+_ZSH_PTY_LIB='
+import os, pty, re, select, time
+def S():
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execvpe("zsh", ["zsh", "-i"], {"HOME": os.environ["ZHOME"], "PATH": os.environ["PATH"], "TERM": "xterm"})
+    def rd(t):
+        out = b""; end = time.time() + t
+        while time.time() < end:
+            if select.select([fd], [], [], 0.1)[0]:
+                try: out += os.read(fd, 65536)
+                except OSError: break
+        return re.sub(r"\x1b\[[0-9;?]*[A-Za-z]|\x1b[=>]", "", out.decode(errors="replace"))
+    class X:
+        def send(self, s, t=0.7): os.write(fd, s.encode()); return rd(t)
+        def line(self, s, t=0.7): return self.send(s + "\r", t)
+        def close(self):
+            os.write(fd, b"exit 0\r"); rd(0.3)
+    x = X(); rd(2.0); return x
+UP = "\x1bOA"
+'
+
+# The commands print a computed value ($((20+1))_aa -> 21_aa) so a recalled
+# line is recognised by its OUTPUT, not by the screen redraw diff.
+@test "real zsh (pty): Up recalls the previous command after two commands (fc -RI regression)" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
     _real_zsh_home
-    local _fifo="${INIT_UBUNTU_TEST_SCRATCH}/a.fifo" _aout="${INIT_UBUNTU_TEST_SCRATCH}/a.out"
-    mkfifo "${_fifo}"
-    env -i HOME="${_ZHOME}" PATH="${PATH}" TERM=xterm-256color zsh -i < "${_fifo}" > "${_aout}" 2>&1 &
-    local _apid=$!
-    exec 7> "${_fifo}"
-    printf '%s\n' 'echo from_a' >&7
-    sleep 1
-    printf '%s\n' 'echo from_b' 'false' 'echo b_failed_marker_zzz' 'b_missing_cmd_zzz' 'exit 0' \
-        | env -i HOME="${_ZHOME}" PATH="${PATH}" TERM=xterm-256color zsh -i >/dev/null 2>&1
-    # B has exited, but A is still running: ask A for its history now.
-    cat >&7 <<'ZSH'
-print -r -- "HIST<<$(fc -ln 1)>>"
-ZSH
-    sleep 1
-    printf '%s\n' 'exit' >&7
-    exec 7>&-
-    wait "${_apid}" || true
-    grep -Fq 'echo from_b' "${_aout}"
-    run grep -Fq 'b_missing_cmd_zzz' "${_ZHOME}/.zsh_history"
-    assert_failure
+    run _zsh_pty <<'PY'
+a = S(); a.line("echo $((20+1))_aa"); a.line("echo $((30+1))_bb")
+out = a.send(UP + "\r", 1.0)
+assert "31_bb" in out, repr(out)
+out = a.send(UP + UP + "\r", 1.0)
+assert "21_aa" in out, repr(out)
+a.close()
+PY
+    assert_success
+}
+
+@test "real zsh (pty): prefix search recalls the matching command" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home
+    run _zsh_pty <<'PY'
+a = S(); a.line("echo $((20+1))_aa"); a.line("true"); a.line("echo $((30+1))_bb")
+out = a.send("echo $((2", 0.3) + a.send(UP + "\r", 1.0)
+assert "21_aa" in out, repr(out)
+a.close()
+PY
+    assert_success
+}
+
+@test "real zsh (pty): two live sessions see each other, Up still works, failures stay private" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home
+    run _zsh_pty <<'PY'
+a = S(); b = S()
+a.line("echo $((1+1))_fa"); time.sleep(0.5)
+b.line("echo $((1+2))_fb"); b.line("false # failmark_zz"); time.sleep(0.5)
+# both alive; each runs one more command, then looks back
+a.line("true"); b.line("true")
+out = a.send(UP + UP + "\r", 1.0)
+assert "3_fb" in out, repr(out)           # B's command, imported live
+out = b.send("echo $((1+1", 0.3) + b.send(UP + "\r", 1.0)
+assert "2_fa" in out, repr(out)           # A's command, via prefix search
+hist = open(os.environ["ZHOME"] + "/.zsh_history").read()
+assert "_fa" in hist and "_fb" in hist, hist
+assert "failmark_zz" not in hist, hist
+a.close(); b.close()
+PY
+    assert_success
 }
 
 @test "real zsh: a successful command reaches HISTFILE before the session exits" {
@@ -1320,13 +1371,20 @@ printf 'WS=[%s] S=[%s] T=[%s]\n' "$REMOTE_WORKSPACE" "$SESSION_NAME" "$SSH_TARGE
 STUB
     chmod +x "${_ZHOME}/bin/tmuxp"
     local _form
-    for _form in '--workspace=sub' '--workspace sub' '-w sub' '-wsub'; do
+    for _form in '--workspace=sub' '--workspace sub' '-w sub' '-wsub' '-dw sub' '-dwsub'; do
         run _zsh_i <<ZSH
 tmuxp-ssh -d ${_form} my.host
 ZSH
         assert_success
         assert_output "WS=[sub] S=[my_host] T=[my.host]"
     done
+    printf '#!/bin/sh\nexit 0\n' > "${_ZHOME}/bin/tmux"
+    chmod +x "${_ZHOME}/bin/tmux"
+    # -wd: w takes "d" as its value (fish argparse does the same)
+    run _zsh_i <<'ZSH'
+tmuxp-ssh -wd my.host
+ZSH
+    assert_output "WS=[d] S=[my_host] T=[my.host]"
     # flag after the positionals, explicit session name, empty default
     run _zsh_i <<'ZSH'
 tmuxp-ssh my.host sess --workspace=a/b -d

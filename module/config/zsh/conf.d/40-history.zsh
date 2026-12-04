@@ -9,8 +9,9 @@ setopt SHARE_HISTORY HIST_IGNORE_ALL_DUPS HIST_IGNORE_SPACE HIST_REDUCE_BLANKS
 # sponge: a failed command stays in this session's history (Up-arrow to fix and
 # retry) but is never written to HISTFILE. zshaddhistory returning 2 keeps the
 # line in memory only; the precmd hook below re-adds it once we know it exited
-# 0, appends it to HISTFILE immediately (fc -AI) and pulls in what other
-# sessions wrote (fc -RI): fish-history-merge parity, live across sessions.
+# 0 and appends it to HISTFILE immediately (fc -AI). Other sessions' lines are
+# imported by SHARE_HISTORY itself before each prompt in zle: do NOT also call
+# `fc -RI` here, it resets the history position and breaks Up / prefix search.
 typeset -g _zsh_hist_pending=""
 zshaddhistory() {
     _zsh_hist_pending="${1%%$'\n'}"
@@ -26,7 +27,6 @@ _zsh_hist_commit() {
             fc -AI
         fi
     fi
-    fc -RI
     return $rc                        # keep $? intact for the prompt
 }
 # First in the list so $? is still the command's status.

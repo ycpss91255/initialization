@@ -373,7 +373,8 @@ _mock_nvimdots_repo() {
 }
 
 @test "overlay no longer adds copilot or wakatime plugins" {
-    [[ ! -e "${MODULE_DIR}/config/neovim/nvimdots_config/plugins" ]]
+    run grep -rIil -e copilot -e wakatime "${MODULE_DIR}/config/neovim/nvimdots_config"
+    assert_failure
 }
 
 @test "install warns and removes the partial dir when the clone fails" {

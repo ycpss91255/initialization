@@ -58,9 +58,10 @@ module_use_apt_archetype
 # install fisher plugins + chsh.
 install() {
     module_default_apt_install || return $?
-    module_dryrun_guard install "drop fish config + install fisher plugins + chsh" && return 0
+    module_dryrun_guard install "drop fish config + install fisher plugins + configure tide + chsh" && return 0
     _install_fish_config
     _install_fisher_plugins
+    _configure_tide_prompt
     _switch_default_shell_to_fish
 }
 
@@ -108,6 +109,32 @@ _install_fisher_plugins() {
         meaningful-ooo/sponge \
         2m/fish-history-merge \
         oh-my-fish/plugin-pj" || log_warn "[${NAME}] fisher install plugins partial fail"
+}
+
+# Apply the Tide prompt look non-interactively. Tide keeps its look in fish
+# universal variables (machine-local, not versioned), so it has to be
+# regenerated on every fresh install. Install only: upgrade must not reset a
+# prompt the user has since adjusted. Never fatal.
+_configure_tide_prompt() {
+    command -v fish >/dev/null 2>&1 || { log_warn "[${NAME}] fish not on PATH; skip tide configure"; return 0; }
+    fish -c "fisher list 2>/dev/null | string match -qi 'IlanCosman/tide*'" \
+        || { log_warn "[${NAME}] tide plugin not installed; skip tide configure"; return 0; }
+    fish -c "tide configure --auto \
+        --style=Classic \
+        --prompt_colors='True color' \
+        --classic_prompt_color=Light \
+        --show_time='24-hour format' \
+        --classic_prompt_separators=Angled \
+        --powerline_prompt_heads=Sharp \
+        --powerline_prompt_tails=Flat \
+        --powerline_prompt_style='Two lines, character' \
+        --prompt_connection=Solid \
+        --powerline_right_prompt_frame=No \
+        --prompt_connection_andor_frame_color=Light \
+        --prompt_spacing=Sparse \
+        --icons='Many icons' \
+        --transient=Yes" >/dev/null 2>&1 \
+        || log_warn "[${NAME}] tide configure failed; prompt keeps Tide defaults"
 }
 
 _switch_default_shell_to_fish() {

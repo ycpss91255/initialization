@@ -1331,6 +1331,188 @@ PY
     assert_success
 }
 
+# ── fzf widgets (fzf.fish parity) ───────────────────────────────────────────
+# A stub fzf stands in for the real one: it records its arguments and stdin and
+# prints the stdin line chosen by $HOME/pick (a line number, or a fixed string
+# to grep for), ANSI-stripped like `fzf --ansi`. The widgets are driven through
+# a real pty because bindings are only installed on a tty.
+
+_fzf_stub() {
+    mkdir -p "${_ZHOME}/bin"
+    cat > "${_ZHOME}/bin/fzf" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$@" > "$HOME/fzf.args"
+sed 's/\x1b\[[0-9;]*m//g' > "$HOME/fzf.in"
+p=$(cat "$HOME/pick" 2>/dev/null || echo 1)
+case "$p" in
+    *[!0-9]*) grep -m1 -F -- "$p" "$HOME/fzf.in" ;;
+    *)        sed -n "${p}p" "$HOME/fzf.in" ;;
+esac
+STUB
+    chmod +x "${_ZHOME}/bin/fzf"
+}
+
+@test "fzf widgets ship as functions, are bound in 65-fzf.zsh, and 60-integrations no longer uses fzf --zsh" {
+    local _w
+    for _w in directory git-log git-status history processes variables; do
+        [[ -f "${MODULE_DIR}/config/zsh/functions/fzf-search-${_w}" ]] || {
+            printf 'missing functions/fzf-search-%s\n' "${_w}" >&2; return 1; }
+    done
+    [[ -f "${MODULE_DIR}/config/zsh/fzf-preview.zsh" ]]
+    run grep -F 'fzf --zsh' "${MODULE_DIR}/config/zsh/conf.d/60-integrations.zsh"
+    assert_failure
+    grep -Fq '^[^F' "${MODULE_DIR}/config/zsh/conf.d/65-fzf.zsh"
+}
+
+@test "real zsh (pty): the six fzf widgets are registered and bound like fzf.fish" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home; _fzf_stub
+    run _zsh_pty <<'PY'
+a = S()
+out = a.line("bindkey -M emacs | grep fzf-search; print END_zz", 1.0)
+for key, w in [('"^[^F"', "fzf-search-directory"), ('"^[^L"', "fzf-search-git-log"),
+               ('"^[^S"', "fzf-search-git-status"), ('"^R"', "fzf-search-history"),
+               ('"^[^P"', "fzf-search-processes"), ('"^V"', "fzf-search-variables"),
+               ('"^[[102;7u"', "fzf-search-directory"), ('"^[[115;7u"', "fzf-search-git-status")]:
+    assert key + " " + w in out, (key, w, out)
+out = a.line("print -r -- FLOW=${options[flowcontrol]}; print -r -- ZLE=${+widgets[fzf-search-history]}", 0.8)
+assert "FLOW=off" in out and "ZLE=1" in out, out
+a.close()
+PY
+    assert_success
+}
+
+@test "real zsh (pty): no fzf on PATH means no fzf bindings (no errors)" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home
+    run _zsh_pty <<'PY'
+a = S()
+out = a.line("bindkey | grep -c fzf-search; print END_zz", 1.0)
+assert "\n0\r" in out or "0\r\n" in out, out
+a.close()
+PY
+    assert_success
+}
+
+@test "real zsh (pty): Ctrl-Alt-F inserts the chosen path (quoted) into the current token" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home; _fzf_stub
+    mkdir -p "${_ZHOME}/w/sub dir"
+    : > "${_ZHOME}/w/sub dir/g.txt"
+    run _zsh_pty <<'PY'
+a = S()
+a.line("cd ~/w")
+open(os.environ["ZHOME"] + "/pick", "w").write("g.txt")
+out = a.send("echo ", 0.3) + a.send("\x1b\x06", 1.5) + a.send("\r", 1.0)
+assert "sub dir/g.txt" in out, repr(out)
+args = open(os.environ["ZHOME"] + "/fzf.args").read()
+assert "--prompt=Directory> " in args and "--multi" in args and "--ansi" in args, args
+# token that is a directory with a trailing slash limits the search and prefixes it
+a.line("cd ~")
+out = a.send("echo w/", 0.3) + a.send("\x1b\x06", 1.5) + a.send("\r", 1.0)
+args = open(os.environ["ZHOME"] + "/fzf.args").read()
+assert "--prompt=Directory w/> " in args, args
+a.close()
+PY
+    assert_success
+}
+
+@test "real zsh (pty): Ctrl-Alt-L / Ctrl-Alt-S insert a full commit hash / a changed path" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    command -v git >/dev/null 2>&1 || skip "git not installed"
+    _real_zsh_home; _fzf_stub
+    git init -q "${_ZHOME}/repo"
+    git -C "${_ZHOME}/repo" -c user.email=t@t -c user.name=t commit -q --allow-empty -m first
+    : > "${_ZHOME}/repo/new_zz.txt"
+    run _zsh_pty <<'PY'
+a = S()
+a.line("cd ~/repo")
+open(os.environ["ZHOME"] + "/pick", "w").write("1")
+out = a.send("echo ", 0.3) + a.send("\x1b\x0c", 2.0) + a.send("\r", 1.0)
+import re
+assert re.search(r"\b[0-9a-f]{40}\b", out), repr(out)       # abbreviated hash expanded
+args = open(os.environ["ZHOME"] + "/fzf.args").read()
+assert "--scheme=history" in args and "--prompt=Git Log> " in args, args
+assert "git show --color=always --stat --patch {1}" in args, args
+open(os.environ["ZHOME"] + "/pick", "w").write("new_zz")
+out = a.send("echo ", 0.3) + a.send("\x1b\x13", 2.0) + a.send("\r", 1.0)
+assert "new_zz.txt" in out and "??" not in out.split("echo")[-1], repr(out)
+args = open(os.environ["ZHOME"] + "/fzf.args").read()
+assert "--nth=2.." in args and "--prompt=Git Status> " in args, args
+a.close()
+PY
+    assert_success
+}
+
+@test "real zsh (pty): outside a git repo the git widgets leave the line alone" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home; _fzf_stub
+    rm -f "${_ZHOME}/fzf.args"
+    run _zsh_pty <<'PY'
+a = S()
+out = a.send("echo keep_zz", 0.3) + a.send("\x1b\x0c", 1.0) + a.send("\r", 1.0)
+assert "keep_zz" in out and "Not in a git repository" in out, repr(out)
+assert not os.path.exists(os.environ["ZHOME"] + "/fzf.args")
+a.close()
+PY
+    assert_success
+}
+
+@test "real zsh (pty): Ctrl-Alt-P inserts the pid, Ctrl-V keeps the \$ and inserts the name" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home; _fzf_stub
+    run _zsh_pty <<'PY'
+a = S()
+open(os.environ["ZHOME"] + "/pick", "w").write("2")        # line 1 is the ps header
+out = a.send("echo ", 0.3) + a.send("\x1b\x10", 1.5) + a.send("\r", 1.0)
+import re
+assert re.search(r"\n\d+\r\n", out), repr(out)
+args = open(os.environ["ZHOME"] + "/fzf.args").read()
+assert "--header-lines=1" in args and "--prompt=Processes> " in args, args
+a.line("export FZF_TEST_VAR_ZZ=value_zz")
+open(os.environ["ZHOME"] + "/pick", "w").write("FZF_TEST_VAR_ZZ")
+out = a.send("echo $FZF_TEST_V", 0.3) + a.send("\x16", 1.5) + a.send("\r", 1.0)
+assert "value_zz" in out, repr(out)                           # $ was kept: expands to the value
+args = open(os.environ["ZHOME"] + "/fzf.args").read()
+assert "--prompt=Variables> " in args and "--query=FZF_TEST_V" in args, args
+a.close()
+PY
+    assert_success
+}
+
+@test "real zsh (pty): Ctrl-R replaces the whole line with the chosen history entry" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home; _fzf_stub
+    run _zsh_pty <<'PY'
+a = S()
+a.line("echo $((40+2))_hist")
+a.line("echo second")
+open(os.environ["ZHOME"] + "/pick", "w").write("_hist")
+out = a.send("zzz typed", 0.3) + a.send("\x12", 1.5) + a.send("\r", 1.0)
+assert "42_hist" in out, repr(out)
+args = open(os.environ["ZHOME"] + "/fzf.args").read()
+assert "--scheme=history" in args and "--prompt=History> " in args and "--query=zzz typed" in args, args
+rows = open(os.environ["ZHOME"] + "/fzf.in").read().splitlines()
+assert any("│ echo second" in r for r in rows), rows     # "NUM<TAB>time │ cmd"
+a.close()
+PY
+    assert_success
+}
+
+@test "real zsh (pty): bracketed paste still pastes literally with Ctrl-V bound" {
+    command -v python3 >/dev/null 2>&1 || skip "python3 not installed"
+    _real_zsh_home; _fzf_stub
+    rm -f "${_ZHOME}/fzf.args"
+    run _zsh_pty <<'PY'
+a = S()
+out = a.send("\x1b[200~echo pasted_zz  # a$b\x1b[201~", 0.8) + a.send("\r", 1.0)
+assert "pasted_zz" in out, repr(out)
+assert not os.path.exists(os.environ["ZHOME"] + "/fzf.args")   # fzf was not launched
+a.close()
+PY
+    assert_success
+}
+
 @test "real zsh: a successful command reaches HISTFILE before the session exits" {
     _real_zsh_home
     # stdin-fed (not -c) so zshaddhistory/precmd run for every line

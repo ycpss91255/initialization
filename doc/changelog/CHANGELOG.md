@@ -20,6 +20,26 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ## [Unreleased]
 
+### Added
+
+- **`zsh` module (opt-in, installed alongside fish) and `starship` module.**
+  `zsh` installs zsh + `zsh-autosuggestions` + `zsh-syntax-highlighting` (apt)
+  and clones `zsh-completions`, drops `module/config/zsh` into `~/.config/zsh`
+  (merged with `cp -a`, never nested) and appends one marker line to
+  `~/.zshrc` (existing content kept; purge removes only that line). No
+  oh-my-zsh. The default shell is **not** changed unless
+  `INIT_UBUNTU_ZSH_CHSH=1`. The config mirrors `module/config/fish`: PATH /
+  `EDITOR` / `PROJECT_PATHS`, keychain, aliases, the fzf.fish key bindings as zle widgets (Ctrl-Alt-F/L/S/P, Ctrl-R, Ctrl-V; see `doc/guide/zsh.md`; fzf's stock Ctrl-T / Alt-C / `**` completion are not bound because fish has none of them, and Ctrl-V is no longer `quoted-insert`, pasting is unaffected), zoxide, a
+  sponge-style history (failed commands stay in the session but are not saved),
+  fish-like Up/Down prefix search, the 15 functions (`efc`/`sfc`/`ehk` become
+  `ezc`/`szc`/`ezk`; `upto` and `pj` replace the fish plugins) and zsh
+  completions for `setup_ubuntu`, `tmuxp-ssh` and `claude-rm`. `starship`
+  (GitHub-release binary, no rc edits) replaces tide; `starship.toml` copies
+  tide's layout. `.zshrc` sets `INTERACTIVE_COMMENTS` and a 24h-cached
+  `compinit`; `EXTENDED_GLOB` is scoped to the compinit function because a
+  global one makes `git show HEAD^` fail. CI gains a `zsh -n` pass over
+  `module/config/zsh/**`, and the test-tools image gains `zsh`.
+
 ### Fixed
 
 - **`fish` module never configured the Tide prompt.** The legacy

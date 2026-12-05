@@ -3,7 +3,7 @@
 
 # Module Index
 
-92 modules. Columns come from each module's metadata block
+94 modules. Columns come from each module's metadata block
 (`NAME` / `CATEGORY` / `TAGS` / `DESCRIPTION[en]`, doc/module-spec.md §3).
 Per-module pages will land in a later milestone; until then each name links
 to the module source.
@@ -83,6 +83,7 @@ to the module source.
 | [spotify-client](../../module/spotify-client.module.sh) | optional | media gui | Spotify — music streaming desktop client (upstream apt repository) |
 | [ssh-config](../../module/ssh-config.module.sh) | optional | config ssh dotfile | Personal ~/.ssh/config bootstrap + config.d/*.conf drop-ins (per-site host alias and key map) + check_net helper |
 | [sshfs](../../module/sshfs.module.sh) | optional | network filesystem | sshfs — mount a remote filesystem over SSH (FUSE) |
+| [starship](../../module/starship.module.sh) | optional | shell cli-essentials | starship cross-shell prompt (single-binary GitHub release) |
 | [tealdeer](../../module/tealdeer.module.sh) | optional | cli documentation | tealdeer — fast Rust tldr client (community man-page examples), binary: tldr |
 | [thefuck](../../module/thefuck.module.sh) | optional | shell cli | thefuck — corrects your previous mistyped console command, pipx-managed |
 | [thunderbird](../../module/thunderbird.module.sh) | optional | email gui | Thunderbird — email client as a real .deb (ppa:mozillateam/ppa, not the snap) |
@@ -102,3 +103,4 @@ to the module source.
 | [xsel](../../module/xsel.module.sh) | optional | cli clipboard | xsel — command-line X11 selection/clipboard manipulation tool |
 | [yazi](../../module/yazi.module.sh) | optional | filemgr | yazi — blazing-fast TUI file manager + shell alias yz='yazi' |
 | [zoxide](../../module/zoxide.module.sh) | optional | cli-essentials | zoxide smarter cd command (cd is aliased to z) |
+| [zsh](../../module/zsh.module.sh) | optional | shell zsh | zsh + starship prompt + autosuggestions/syntax-highlighting/completions + user config (fish stays; no chsh) |

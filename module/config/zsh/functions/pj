@@ -1,0 +1,24 @@
+# Jump to a project under $PROJECT_PATHS; `pj open <name>` opens it in $EDITOR
+# (fish plugin oh-my-fish/plugin-pj, simplified).
+local _open=0
+if [[ "$1" == open ]]; then
+    _open=1
+    shift
+fi
+if (( $# != 1 )); then
+    echo "usage: pj [open] <project>" >&2
+    return 2
+fi
+local _root
+for _root in ${(z)PROJECT_PATHS}; do
+    if [[ -d "$_root/$1" ]]; then
+        if (( _open )); then
+            ( cd -- "$_root/$1" && ${(z)EDITOR} . )
+        else
+            cd -- "$_root/$1"
+        fi
+        return
+    fi
+done
+echo "pj: project '$1' not found in PROJECT_PATHS" >&2
+return 1

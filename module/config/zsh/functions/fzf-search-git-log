@@ -1,0 +1,21 @@
+# Ctrl-Alt-L: search git log, replace the current token with the selected
+# commit hashes (fish: _fzf_search_git_log).
+local token sel rc line h
+local -a hashes
+fzf-token get; token="$REPLY"
+if ! git rev-parse --git-dir >/dev/null 2>&1; then
+    zle -M "fzf-search-git-log: Not in a git repository."
+    return 0
+fi
+local fmt='%C(bold blue)%h%C(reset) - %C(cyan)%ad%C(reset) %C(yellow)%d%C(reset) %C(normal)%s%C(reset)  %C(dim normal)[%an]%C(reset)'
+sel="$(command git log --no-show-signature --color=always --format=format:"$fmt" --date=short \
+    | fzf-wrapper --ansi --multi --scheme=history --prompt="Git Log> " \
+        --preview='git show --color=always --stat --patch {1}' --query="$token")"
+rc=$?
+if (( rc == 0 )) && [[ -n "$sel" ]]; then
+    for line in "${(@f)sel}"; do
+        h="$(command git rev-parse "${line%% *}" 2>/dev/null)" && hashes+=("$h")
+    done
+    fzf-token put "${(j: :)hashes}"
+fi
+zle reset-prompt

@@ -1,0 +1,8 @@
+# Interactive rm goes to the trash (fish: rm.fish). Like the fish version,
+# there is no fallback to the real rm: without trash-cli the call fails and
+# the files are kept instead of being deleted permanently.
+if (( ! $+commands[trash-put] )); then
+    print -u2 -r -- "rm: trash-put not found (install trash-cli); nothing was removed. Use 'command rm' to delete permanently."
+    return 127
+fi
+trash-put "$@"

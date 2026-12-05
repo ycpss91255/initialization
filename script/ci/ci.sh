@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ci.sh — Run init_ubuntu CI pipeline (ShellCheck + fish syntax + Hadolint + Bats [+ Kcov])
+# ci.sh — Run init_ubuntu CI pipeline (ShellCheck + fish/zsh syntax + Hadolint + Bats [+ Kcov])
 #
 # Borrowed from ycpss91255-docker/base v0.28.0 (commit ade915a) script/ci/ci.sh
 # Customizations vs upstream:
@@ -11,6 +11,9 @@
 #     third-party files (e.g. installed skills under .agents/skills/, #150)
 #     are never linted (repo-owned tracked/untracked scripts still are)
 #   - Added fish syntax check (`fish -n`) for all *.fish
+#   - Added zsh syntax check (`zsh -n`) for module/config/zsh/** (the zsh
+#     module's own config: .zshrc, conf.d/*.zsh, extension-less functions/
+#     and completions/ files)
 #   - Added hadolint on dockerfile/Dockerfile.test-tools
 #   - Removed `--behavioural` mode (no Docker image build per PRD §2)
 #   - Single image: test-tools:local bundles kcov, so coverage uses the
@@ -91,10 +94,10 @@ usage() {
     cat >&2 <<'EOF'
 Usage: ./ci.sh [OPTIONS]
 
-Run init_ubuntu CI: ShellCheck + fish syntax + Hadolint + Bats [+ Kcov].
+Run init_ubuntu CI: ShellCheck + fish/zsh syntax + Hadolint + Bats [+ Kcov].
 
 Host-side options (route through compose into test-tools container):
-  --lint-only           ShellCheck + fish + hadolint
+  --lint-only           ShellCheck + fish + zsh + hadolint
   --unit-only           Bats unit
   --integration-only    Bats integration
   --coverage            Full pipeline with kcov
@@ -290,6 +293,36 @@ _run_fish_syntax() {
         _die "fish syntax check failed on ${_failed} file(s)"
     fi
     _info "fish syntax OK"
+}
+
+# ── zsh syntax check ─────────────────────────────────────────────────────────
+
+# The zsh module's config is authored here (module/config/zsh/**): .zshrc,
+# conf.d/*.zsh and extension-less autoload files under functions/ and
+# completions/. Only the starship.toml prompt config is not shell code.
+_find_lintable_zsh() {
+    find "${REPO_ROOT}/module/config/zsh" -type f ! -name '*.toml' -print0 2>/dev/null
+}
+
+_run_zsh_syntax() {
+    _info "Running zsh -n syntax check"
+    if ! command -v zsh >/dev/null 2>&1; then
+        _info "  zsh not in PATH — skipping (run inside test-tools image for full coverage)"
+        return 0
+    fi
+    local _count=0 _failed=0
+    while IFS= read -r -d '' _f; do
+        _count=$((_count + 1))
+        if ! zsh -n "${_f}" 2>&1; then
+            _failed=$((_failed + 1))
+            printf '[ci] zsh syntax error: %s\n' "${_f}" >&2
+        fi
+    done < <(_find_lintable_zsh)
+    _info "  checked ${_count} zsh file(s); ${_failed} failed"
+    if [[ "${_failed}" -gt 0 ]]; then
+        _die "zsh syntax check failed on ${_failed} file(s)"
+    fi
+    _info "zsh syntax OK"
 }
 
 # ── Hadolint ─────────────────────────────────────────────────────────────────
@@ -749,6 +782,7 @@ main() {
             fi
             _run_shellcheck
             _run_fish_syntax
+            _run_zsh_syntax
             _run_hadolint
             if [[ "${COVERAGE:-0}" == "1" ]]; then
                 _run_coverage
@@ -761,6 +795,7 @@ main() {
         ci-lint)
             _run_shellcheck
             _run_fish_syntax
+            _run_zsh_syntax
             _run_hadolint
             ;;
         ci-unit)

@@ -22,6 +22,14 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **`fish` module never configured the Tide prompt.** The legacy
+  `setup_shell.sh` ran `tide configure --auto`; the module rewrite kept only
+  the plugin install, so a fresh machine got Tide's bare defaults. `install`
+  now runs the same configure step after the plugins (skipped with a warning
+  when Tide is missing, never fatal); `upgrade` leaves an existing prompt
+  alone. A clean container now matches the earlier machine's `tide_*`
+  variables except two Tide-version differences (`bun` icon glyph, `pwd`
+  markers). (#455)
 - **`fish` module failed to install `patrickf1/fzf.fish` on a fresh machine.**
   The shipped `module/config/fish/conf.d/fzf.fish` is a copy of the plugin's own
   file, so fisher refused with "please remove or move conflicting files first"

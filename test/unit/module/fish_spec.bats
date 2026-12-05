@@ -92,6 +92,23 @@ _mock_fish() {
     }
 }
 
+# Stub `fish` executables on PATH (a real file, not a function, so shellcheck
+# does not flag it as unreachable). The logging one appends every call to
+# fish.log; with TIDE_FAIL=1 the `tide configure` call exits non-zero.
+_stub_fish_on_path() {
+    mkdir -p "${INIT_UBUNTU_TEST_SCRATCH}/stub-bin"
+    cat > "${INIT_UBUNTU_TEST_SCRATCH}/stub-bin/fish" <<'STUB'
+#!/usr/bin/env bash
+printf 'fish-called: %s\n' "$*" >> "${INIT_UBUNTU_TEST_SCRATCH}/fish.log"
+if [[ "${TIDE_FAIL:-0}" == "1" && "$*" == *"tide configure"* ]]; then
+    exit 1
+fi
+exit 0
+STUB
+    chmod +x "${INIT_UBUNTU_TEST_SCRATCH}/stub-bin/fish"
+    export PATH="${INIT_UBUNTU_TEST_SCRATCH}/stub-bin:${PATH}"
+}
+
 # sudo mock: records the command line, MOCK_SUDO_RC (default 0).
 _mock_sudo() {
     sudo() {
@@ -114,6 +131,7 @@ _mock_backup_file() {
 # config drop real; each prints a marker so chaining can be asserted.
 _mock_fisher_and_chsh() {
     _install_fisher_plugins()      { printf 'fisher-plugins-run\n'; }
+    _configure_tide_prompt()       { printf 'tide-configure-run\n'; }
     _switch_default_shell_to_fish() { printf 'chsh-run\n'; }
 }
 
@@ -453,7 +471,7 @@ _mock_fisher_and_chsh() {
     [[ -f "${HOME}/.config/fish/config.fish" ]]
 }
 
-@test "install chains config drop -> fisher plugins -> chsh" {
+@test "install chains config drop -> fisher plugins -> tide configure -> chsh" {
     _scratch_home
     _load_module
     _mock_apt_defaults
@@ -462,7 +480,18 @@ _mock_fisher_and_chsh() {
     assert_success
     assert_output --partial "dropped fish config"
     assert_output --partial "fisher-plugins-run"
+    assert_output --partial "tide-configure-run"
     assert_output --partial "chsh-run"
+}
+
+@test "upgrade does not reconfigure the tide prompt" {
+    _scratch_home
+    _load_module
+    _mock_apt_defaults
+    _mock_fisher_and_chsh
+    run upgrade
+    assert_success
+    refute_output --partial "tide-configure-run"
 }
 
 @test "_install_fish_config backs up an existing fish config first" {
@@ -520,6 +549,43 @@ _mock_fisher_and_chsh() {
     run install
     assert_success
     [[ ! -e "${INIT_UBUNTU_STATE_DIR}/versions/fish" ]]
+}
+
+# ── tide prompt ──────────────────────────────────────────────────────────────
+
+@test "_configure_tide_prompt skips with a warning when fish is not on PATH" {
+    _load_module
+    PATH="${INIT_UBUNTU_TEST_SCRATCH}/empty-path" run _configure_tide_prompt
+    assert_success
+    assert_output --partial "not on PATH"
+}
+
+@test "_configure_tide_prompt skips when the tide plugin is not installed" {
+    _load_module
+    _mock_fish
+    MOCK_FISH_RC=1 run _configure_tide_prompt
+    assert_success
+    assert_output --partial "tide plugin not installed"
+}
+
+@test "_configure_tide_prompt runs tide configure with the pinned look" {
+    _load_module
+    _stub_fish_on_path
+    run _configure_tide_prompt
+    assert_success
+    run cat "${INIT_UBUNTU_TEST_SCRATCH}/fish.log"
+    assert_output --partial "tide configure --auto"
+    assert_output --partial "--style=Classic"
+    assert_output --partial "--icons='Many icons'"
+    assert_output --partial "--transient=Yes"
+}
+
+@test "_configure_tide_prompt only warns when tide configure fails" {
+    _load_module
+    _stub_fish_on_path
+    TIDE_FAIL=1 run _configure_tide_prompt
+    assert_success
+    assert_output --partial "tide configure failed"
 }
 
 # ── fisher plugins ───────────────────────────────────────────────────────────

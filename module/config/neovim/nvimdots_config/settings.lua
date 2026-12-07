@@ -36,9 +36,10 @@ end
 -- Syntax highlighting for documentation and config files (not LSP). Parsers compile
 -- with a C compiler. `html` is needed by render-markdown.nvim for HTML comments and
 -- the <ins> / <mark> / <del> tags (see configs/render-markdown.lua); `ssh_config`
--- backs the sshconfig indent fix in event.lua.
+-- backs the sshconfig indent fix in event.lua; `dockerfile` covers Dockerfiles.
 settings["treesitter_deps"] = function()
 	return {
+		"dockerfile",
 		"html",
 		"json",
 		"markdown",

@@ -473,6 +473,8 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Changed
 
+- **`fish` config no longer prints the welcome greeting** on new interactive
+  shells (`set -g fish_greeting`).
 - **`ssh-config` and `custom-hosts-sync` split managed vs personal config into
   numbered drop-in files** (`module/ssh-config.module.sh`,
   `module/custom-hosts-sync.module.sh`, refs #439).

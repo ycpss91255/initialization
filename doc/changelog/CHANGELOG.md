@@ -114,6 +114,14 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 - Restore Windows checkout by removing the empty tracked `Cleanup).` artifact
   and escaping lifecycle-reference quotes in both merge reminders so they no
   longer create a stray file (refs #409).
+- **keychain loads keys from `~/.ssh/config.d/*.conf`** (issue #465): the
+  fish, zsh and bash keychain snippets read `IdentityFile` lines from
+  `~/.ssh/config` only, but the ssh-config layout keeps host entries in
+  `config.d` drop-ins behind `Include config.d/*.conf`, so no key was loaded
+  and no agent started. They now read both. The fish snippet also forces
+  `SHELL=fish` for `keychain --eval`, like the zsh one forces `/bin/zsh`; with
+  `SHELL=/bin/bash` fish got Bourne syntax and failed with
+  `Unsupported use of '='`.
 
 ### Deprecated
 

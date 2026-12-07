@@ -33,23 +33,15 @@ settings["dap_deps"] = function()
 	return {}
 end
 
--- Syntax highlighting only (not LSP). Parsers compile with a C compiler.
+-- Syntax highlighting for documentation only (not LSP). Parsers compile with a C
+-- compiler. `html` is needed by render-markdown.nvim for HTML comments and the
+-- <ins> / <mark> / <del> tags (see configs/render-markdown.lua).
 settings["treesitter_deps"] = function()
 	return {
-		"bash",
-		"c",
-		"cpp",
-		"css",
-		"dockerfile",
 		"html",
-		"json",
-		"lua",
-		"make",
 		"markdown",
 		"markdown_inline",
-		"python",
 		"vimdoc",
-		"yaml",
 	}
 end
 

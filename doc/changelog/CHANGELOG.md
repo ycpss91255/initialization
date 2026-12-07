@@ -50,6 +50,13 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **github-release installs no longer need the `file` utility** (issue #463):
+  the archetype fetch path and the fzf / lazydocker fetch paths checked the
+  download with `file ... | grep 'gzip compressed'`. `file` is missing on
+  minimal Ubuntu and no module declares it, so every valid tarball was
+  reported as "downloaded file is not gzip" and the install failed. A new
+  `module_is_gzip` helper checks the gzip magic bytes with `od` instead.
+
 - **`fish` module never configured the Tide prompt.** The legacy
   `setup_shell.sh` ran `tide configure --auto`; the module rewrite kept only
   the plugin install, so a fresh machine got Tide's bare defaults. `install`

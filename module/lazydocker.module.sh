@@ -183,7 +183,7 @@ _lazydocker_fetch_and_install() {
         rm -f "${_tmp}"
         return 1
     fi
-    if ! file "${_tmp}" 2>/dev/null | grep -q 'gzip compressed'; then
+    if ! module_is_gzip "${_tmp}"; then
         log_error "[${NAME}] downloaded file is not gzip: ${_tmp}"
         rm -f "${_tmp}"
         return 1

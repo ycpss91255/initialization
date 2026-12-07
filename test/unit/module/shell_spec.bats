@@ -603,3 +603,36 @@ _mock_have_sudo_access() {
     [[ "${status}" -ne 2 ]]
     refute_output --partial "not implemented"
 }
+
+# ── keychain snippet: keys from ~/.ssh/config AND config.d drop-ins ──────────
+# ssh-config ships `Include config.d/*.conf` and puts host entries (with their
+# IdentityFile lines) in ~/.ssh/config.d/<NN>-<name>.conf (#440). The snippet
+# must load those keys too, and keychain must print syntax for THIS shell
+# whatever $SHELL says (fish/zsh/bash coexist).
+_kc_fixture() {
+    local _home="${INIT_UBUNTU_TEST_SCRATCH}/kc-home" _stub="${INIT_UBUNTU_TEST_SCRATCH}/kc-bin"
+    mkdir -p "${_home}/.ssh/config.d" "${_stub}"
+    printf 'Include config.d/*.conf\nHost top\n    IdentityFile ~/.ssh/id_top\n' > "${_home}/.ssh/config"
+    printf 'Host a\n    IdentityFile ~/.ssh/id_dropin\n' > "${_home}/.ssh/config.d/10-a.conf"
+    printf 'Host b\n    IdentityFile ~/.ssh/id_ignored\n' > "${_home}/.ssh/config.d/README.txt"
+    cat > "${_stub}/keychain" <<STUB
+#!/bin/sh
+printf 'SHELL=%s ARGS=%s\n' "\$SHELL" "\$*" >> "${INIT_UBUNTU_TEST_SCRATCH}/kc.log"
+STUB
+    chmod +x "${_stub}/keychain"
+    KC_HOME="${_home}"
+    KC_PATH="${_stub}:${PATH}"
+    KC_LOG="${INIT_UBUNTU_TEST_SCRATCH}/kc.log"
+}
+
+@test "config/bash/keychain.bash loads IdentityFile keys from config.d drop-ins" {
+    _kc_fixture
+    HOME="${KC_HOME}" PATH="${KC_PATH}" SHELL=/usr/bin/fish XDG_RUNTIME_DIR="" \
+        run bash --norc -i -c "source '${MODULE_DIR}/config/bash/keychain.bash'" </dev/null
+    assert_success
+    run cat "${KC_LOG}"
+    assert_output --partial "${KC_HOME}/.ssh/id_top"
+    assert_output --partial "${KC_HOME}/.ssh/id_dropin"
+    refute_output --partial "id_ignored"
+    assert_output --partial "SHELL=/bin/bash "
+}

@@ -1,4 +1,5 @@
 vim.g.editorconfig = 0
+vim.g.netrw_browse_split = 3 -- Open files in a new tab from netrw
 
 -- WSL: pin the clipboard provider to xclip (WSLg syncs it with Windows).
 -- Auto-detection prefers win32yank.exe and errors E475 when it is not usable.

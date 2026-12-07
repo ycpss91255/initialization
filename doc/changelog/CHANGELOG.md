@@ -39,6 +39,12 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   `compinit`; `EXTENDED_GLOB` is scoped to the compinit function because a
   global one makes `git show HEAD^` fail. CI gains a `zsh -n` pass over
   `module/config/zsh/**`, and the test-tools image gains `zsh`.
+- **`neovim` overlay keeps the tab workflow.** `configs/nvim-tree.lua` opens
+  files with `tab_drop` (jump to the tab that already shows the file, also on
+  double click), the new `configs/bufferline.lua` shows tabs instead of
+  buffers and hides the NvimTree pseudo-buffer, `keymap/ui.lua` binds `<A-q>`
+  to close the tab (or the buffer when it is the last tab), and `options.lua`
+  sets `netrw_browse_split = 3`. Closes #457.
 
 ### Fixed
 

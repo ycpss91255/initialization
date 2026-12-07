@@ -38,9 +38,15 @@ engine_lt_require_root() {
 #   ENGINE_LT_BACKUP    BACKUP_DIR (upgrade paths back up the old payload)
 engine_lt_setup_user() {
     # alpine/busybox: adduser -D = no password; -h sets home. Idempotent.
-    id "${ENGINE_LT_USER}" >/dev/null 2>&1 \
-        || adduser -D -s /bin/bash "${ENGINE_LT_USER}" >/dev/null 2>&1 \
-        || useradd -m -s /bin/bash "${ENGINE_LT_USER}" >/dev/null 2>&1 || true
+    # Locked: parallel bats files share the container, and useradd commits
+    # passwd and group separately, so an unlocked second job can see the user
+    # before its group exists and fail the chown below.
+    (
+        flock 9
+        id "${ENGINE_LT_USER}" >/dev/null 2>&1 \
+            || adduser -D -s /bin/bash "${ENGINE_LT_USER}" >/dev/null 2>&1 \
+            || useradd -m -s /bin/bash "${ENGINE_LT_USER}" >/dev/null 2>&1 || true
+    ) 9>"${ENGINE_LT_USER_LOCK:-/tmp/engine_lt_user.lock}"
 
     ENGINE_LT_SCRATCH="${BATS_TEST_TMPDIR}/engine_lt"
     ENGINE_LT_HOME="${ENGINE_LT_SCRATCH}/home"

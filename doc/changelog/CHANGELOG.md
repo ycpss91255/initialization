@@ -50,6 +50,9 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **Flaky integration harness:** parallel bats files raced to create the
+  test user and could fail with `chown: invalid group`. User creation is now
+  serialized with `flock`.
 - **`fish` module never configured the Tide prompt.** The legacy
   `setup_shell.sh` ran `tide configure --auto`; the module rewrite kept only
   the plugin install, so a fresh machine got Tide's bare defaults. `install`

@@ -137,6 +137,14 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   `keymap/vim-tmux-navigator.lua` file (never required from
   `keymap/init.lua`) is deleted. No behaviour change for non-tmux sessions.
 
+- **Code-language tree-sitter parsers dropped from the Neovim overlay**
+  (`settings.lua`, refs #459). `treesitter_deps` is now documentation and
+  config languages only: `dockerfile`, `html` (render-markdown's HTML tags),
+  `json`, `markdown`, `markdown_inline`, `ssh_config`, `toml`, `vimdoc` and
+  `yaml`. `bash`, `c`, `cpp`, `css`, `lua`, `make` and `python` are no
+  longer built on first launch. Parsers bundled in Neovim itself are
+  unaffected.
+
 ### Added
 
 - **`docker-rootless` module - rootless Docker for a dedicated non-root

@@ -130,11 +130,12 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   `keymap/init.lua`) is deleted. No behaviour change for non-tmux sessions.
 
 - **Code-language tree-sitter parsers dropped from the Neovim overlay**
-  (`settings.lua`, refs #459). `treesitter_deps` is now `html`, `markdown`,
-  `markdown_inline` and `vimdoc` (documentation only; `html` stays for
-  render-markdown's HTML tags). `bash`, `c`, `cpp`, `css`, `dockerfile`,
-  `json`, `lua`, `make`, `python` and `yaml` are no longer built on first
-  launch. Parsers bundled in Neovim itself are unaffected.
+  (`settings.lua`, refs #459). `treesitter_deps` is now documentation and
+  config languages only: `html` (render-markdown's HTML tags), `json`,
+  `markdown`, `markdown_inline`, `ssh_config`, `toml`, `vimdoc` and `yaml`.
+  `bash`, `c`, `cpp`, `css`, `dockerfile`, `lua`, `make` and `python` are no
+  longer built on first launch. Parsers bundled in Neovim itself are
+  unaffected.
 
 ### Added
 

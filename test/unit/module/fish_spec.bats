@@ -166,6 +166,11 @@ _mock_fisher_and_chsh() {
     assert_success
 }
 
+@test "shipped config.fish suppresses the welcome greeting" {
+    run grep -x 'set -g fish_greeting' "${MODULE_DIR}/config/fish/config.fish"
+    assert_success
+}
+
 @test "fish module ships its config payload at module/config/fish" {
     [[ -d "${MODULE_DIR}/config/fish" ]]
     [[ -f "${MODULE_DIR}/config/fish/config.fish" ]]

@@ -44,7 +44,9 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   double click), the new `configs/bufferline.lua` shows tabs instead of
   buffers and hides the NvimTree pseudo-buffer, `keymap/ui.lua` binds `<A-q>`
   to close the tab (or the buffer when it is the last tab), and `options.lua`
-  sets `netrw_browse_split = 3`. Closes #457.
+  sets `netrw_browse_split = 3`. The new `configs/render-markdown.lua`
+  hides `<ins>`, `<mark>` and `<del>` and colours their content (underline,
+  added, deleted). Closes #457.
 
 ### Fixed
 

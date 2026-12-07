@@ -50,6 +50,13 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **github-release installs no longer need the `file` utility** (issue #463):
+  the archetype fetch path and the fzf / lazydocker fetch paths checked the
+  download with `file ... | grep 'gzip compressed'`. `file` is missing on
+  minimal Ubuntu and no module declares it, so every valid tarball was
+  reported as "downloaded file is not gzip" and the install failed. A new
+  `module_is_gzip` helper checks the gzip magic bytes with `od` instead.
+
 - **Flaky integration harness:** parallel bats files raced to create the
   test user and could fail with `chown: invalid group`. User creation is now
   serialized with `flock`.

@@ -35,9 +35,10 @@ if ($Uninstall) {
     return
 }
 
-$powerShell = [Security.SecurityElement]::Escape(
-    (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe')
-)
+# conhost --headless starts PowerShell without creating a console window;
+# -WindowStyle Hidden alone still flashes a window on every run.
+$conhost = [Security.SecurityElement]::Escape((Join-Path $env:SystemRoot 'System32\conhost.exe'))
+$powerShellPath = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
 $sid = $identity.User.Value
 $definitions = [ordered]@{}
 foreach ($name in $taskScripts.Keys) {

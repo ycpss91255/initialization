@@ -24,8 +24,6 @@ setup() {
     STUB_BIN="${INIT_UBUNTU_TEST_SCRATCH}/bin"
     mkdir -p "${STUB_BIN}"
     export PATH="${STUB_BIN}:${PATH}"
-
-    VERSION=""
 }
 
 teardown() {

@@ -554,7 +554,7 @@ teardown() {
 
 # ── get_github_pkg_latest_version (curl stubbed; jq is real in-container) ────
 
-@test "get_github_pkg_latest_version fails fatally on invalid repo format" {
+@test "get_github_pkg_latest_version returns 1 on invalid repo format" {
     run bash -c "
         source '${LIB_DIR}/general.sh'
         get_github_pkg_latest_version PKG_VERSION 'no-slash-repo'
@@ -566,7 +566,7 @@ teardown() {
 @test "get_github_pkg_latest_version resolves tag_name and strips leading v" {
     run bash -c "
         source '${LIB_DIR}/general.sh'
-        curl() { printf '{\"tag_name\":\"v9.9.9\"}'; }
+        curl() { printf '{\"tag_name\":\"v9.9.9\"}\n200'; }
         get_github_pkg_latest_version PKG_VERSION 'owner/repo'
         echo \"ver=\${PKG_VERSION}\"
     "
@@ -574,20 +574,20 @@ teardown() {
     assert_output --partial "ver=9.9.9"
 }
 
-@test "get_github_pkg_latest_version fails fatally when the API request fails" {
+@test "get_github_pkg_latest_version returns 1 when the API request fails" {
     run bash -c "
         source '${LIB_DIR}/general.sh'
         curl() { return 22; }
         get_github_pkg_latest_version PKG_VERSION 'owner/repo'
     "
     assert_failure
-    assert_output --partial "Failed to get GitHub API response"
+    assert_output --partial "Failed to reach the GitHub API"
 }
 
-@test "get_github_pkg_latest_version fails fatally when no version is found in the response" {
+@test "get_github_pkg_latest_version returns 1 when no version is found in the response" {
     run bash -c "
         source '${LIB_DIR}/general.sh'
-        curl() { printf 'not-json'; }
+        curl() { printf 'not-json\n200'; }
         get_github_pkg_latest_version PKG_VERSION 'owner/repo'
     "
     assert_failure
@@ -810,7 +810,7 @@ teardown() {
     assert_output --partial "ver=3.4.5"
 }
 
-@test "get_github_pkg_latest_version wget fallback fails fatally when wget errors" {
+@test "get_github_pkg_latest_version wget fallback returns 1 when wget errors" {
     run bash -c "
         source '${LIB_DIR}/general.sh'
         check_pkg_status() { [[ \"\$3\" == 'curl' || \"\$3\" == 'jq' ]] && return 1; return 0; }
@@ -819,7 +819,7 @@ teardown() {
         get_github_pkg_latest_version PKG_VERSION 'owner/repo'
     "
     assert_failure
-    assert_output --partial "Failed to get GitHub API response"
+    assert_output --partial "Failed to reach the GitHub API"
 }
 
 @test "get_github_pkg_latest_version fails fatally when wget+grep fallback tools cannot install" {

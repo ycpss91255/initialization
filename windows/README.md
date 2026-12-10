@@ -53,3 +53,5 @@ registered tasks and watchdog state intact:
 I run `.\install.ps1 -Uninstall` from elevated Windows PowerShell. This removes
 both tasks, the installed script copies, and the watchdog state. It leaves my
 herdr installation, running server, and log available.
+
+See the [layout decision](ADR-0030.md) and [changelog](CHANGELOG.md).

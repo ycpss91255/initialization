@@ -35,8 +35,33 @@ function Get-WorkingAgentCount {
         if ($LASTEXITCODE -ne 0) { return -1 }
         $j = $json | ConvertFrom-Json -ErrorAction Stop
         if ($null -eq $j.result.agents) { return -1 }
-        @($j.result.agents | Where-Object { $_.agent_status -eq 'working' }).Count
+        $n = @($j.result.agents | Where-Object { $_.agent_status -eq 'working' }).Count
+        # An agent that is "done"/"idle" can still run background jobs (tests over
+        # ssh, python, node). Count those as busy so a restart never kills them.
+        $n + (Get-BackgroundJobCount)
     } catch { -1 }
+}
+
+function Get-BackgroundJobCount {
+    $all = @(Get-CimInstance Win32_Process -ErrorAction SilentlyContinue)
+    $srv = @($all | Where-Object { $_.Name -eq 'herdr.exe' -and $_.CommandLine -match '\sserver(\s|$)' })
+    if ($srv.Count -eq 0) { return 0 }
+    $byParent = $all | Group-Object ParentProcessId -AsHashTable -AsString
+    $queue = [System.Collections.Generic.Queue[int]]::new()
+    foreach ($s in $srv) { $queue.Enqueue([int]$s.ProcessId) }
+    $busy = 0
+    while ($queue.Count -gt 0) {
+        $id = $queue.Dequeue()
+        if (-not $byParent -or -not $byParent.ContainsKey("$id")) { continue }
+        foreach ($c in $byParent["$id"]) {
+            # MCP helpers (node/python) stay up all the time, so match on the job itself
+            if ($c.Name -eq 'ssh.exe' -or
+                ($c.Name -in 'python.exe', 'py.exe', 'uv.exe', 'pytest.exe' -and $c.CommandLine -match 'pytest|nuc\.py|pytest_gate') -or
+                ($c.Name -eq 'node.exe' -and $c.CommandLine -match 'e2e|puppeteer|playwright')) { $busy++ }
+            $queue.Enqueue([int]$c.ProcessId)
+        }
+    }
+    $busy
 }
 function Start-DesktopServer {
     & schtasks.exe /Run /TN 'HerdrDesktopServer' | Out-Null

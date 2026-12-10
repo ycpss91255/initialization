@@ -40,7 +40,8 @@ of the boot. I can inspect its boot-keyed counter in
 ## Verify
 
 I can validate the task definitions and inspect what the watchdog would do
-from my desktop without registering tasks or changing watchdog state:
+from elevated Windows PowerShell on my desktop. These commands leave the
+registered tasks and watchdog state intact:
 
 ```powershell
 .\install.ps1 -ValidateOnly

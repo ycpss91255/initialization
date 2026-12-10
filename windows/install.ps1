@@ -74,6 +74,7 @@ foreach ($name in $taskScripts.Keys) {
     <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
+    <Priority>5</Priority>
   </Settings>
   <Actions Context="HerdrUser">
     <Exec>

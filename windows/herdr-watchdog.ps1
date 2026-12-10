@@ -23,10 +23,6 @@ if ($desktopSession -eq 0) {
     if ($DryRun) { Write-Output 'Run from the interactive desktop session.' }
     exit 0
 }
-if (-not $DryRun) {
-    New-Item -ItemType Directory -Path (Split-Path -Parent $log) -Force | Out-Null
-}
-
 # After N consecutive healthy checks in this boot, stay quiet until the next boot.
 $stateFile = Join-Path $env:APPDATA 'herdr\watchdog-state.json'
 $boot = (Get-CimInstance Win32_OperatingSystem).LastBootUpTime.ToString('o')
@@ -34,7 +30,10 @@ $state = $null
 try { $state = Get-Content $stateFile -Raw -ErrorAction Stop | ConvertFrom-Json } catch {}
 if (-not $state -or $state.boot -ne $boot) { $state = [pscustomobject]@{ boot = $boot; healthy = 0 } }
 function Save-State { $state | ConvertTo-Json | Set-Content -Path $stateFile -Encoding utf8 }
-if (-not $DryRun -and $state.healthy -ge $HealthyChecksToStop) { exit 0 }
+if (-not $DryRun) {
+    if ($state.healthy -ge $HealthyChecksToStop) { exit 0 }
+    New-Item -ItemType Directory -Path (Split-Path -Parent $log) -Force | Out-Null
+}
 
 function Get-HerdrServer {
     @(Get-CimInstance Win32_Process -Filter "Name='herdr.exe'" |
@@ -60,7 +59,7 @@ function Start-DesktopServer {
     return $null
 }
 
-$srv = Get-HerdrServer
+$srv = @(Get-HerdrServer)
 if ($srv.Count -eq 0) {
     if ($DryRun) { Write-Output 'no server: would start the desktop server'; exit 0 }
     $state.healthy = 0
@@ -70,7 +69,7 @@ if ($srv.Count -eq 0) {
     Write-WatchLog "no server; started desktop server -> PID $($s.ProcessId) session $($s.SessionId)"
     exit 0
 }
-if ($srv[0].SessionId -eq $desktopSession) {   # healthy
+if ($srv.SessionId -contains $desktopSession) {   # healthy
     if ($DryRun) { Write-Output "server is in the desktop session"; exit 0 }
     if (-not $DryRun) {
         $state.healthy++
@@ -88,7 +87,7 @@ if ($working -ne 0) { exit 0 }   # busy (or unreachable): try again next minute
 Write-WatchLog "server PID $($srv[0].ProcessId) in session $($srv[0].SessionId); moving it to the desktop"
 & $herdr server stop 2>$null | Out-Null
 $t = (Get-Date).AddSeconds(20)
-while ((Get-HerdrServer).Count -gt 0 -and (Get-Date) -lt $t) { Start-Sleep -Milliseconds 300 }
+while (@(Get-HerdrServer).Count -gt 0 -and (Get-Date) -lt $t) { Start-Sleep -Milliseconds 300 }
 Get-HerdrServer | Where-Object { $_.SessionId -ne $desktopSession } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
 $s = Start-DesktopServer
 if (-not $s) { Write-WatchLog "desktop server did not restart"; exit 1 }

@@ -53,18 +53,23 @@ function Start-DesktopServer {
 function Invoke-Check {
     $srv = Get-HerdrServer
     if ($srv.Count -eq 0) {
-        if ($DryRun) { Write-Output 'no server: would start the desktop server'; return $false }
+        if ($DryRun) { Write-Host 'no server: would start the desktop server'; return $false }
         $s = Start-DesktopServer
         Write-WatchLog "no server; started desktop server -> PID $($s.ProcessId) session $($s.SessionId)"
         return $false
     }
-    if ($srv[0].SessionId -eq $desktopSession) { return $true }
+    # Healthy = in the desktop session AND started under a (headless) console host.
+    # A server without a console makes every command it runs (status bar, hooks)
+    # open its own console window, which flashes on the desktop.
+    $parent = Get-CimInstance Win32_Process -Filter "ProcessId=$($srv[0].ParentProcessId)" -ErrorAction SilentlyContinue
+    $hasConsole = $parent -and $parent.Name -eq 'conhost.exe'
+    if ($srv[0].SessionId -eq $desktopSession -and $hasConsole) { return $true }
 
     $working = Get-WorkingAgentCount
-    if ($DryRun) { Write-Output "server PID $($srv[0].ProcessId) in session $($srv[0].SessionId); working agents: $working"; return $false }
+    if ($DryRun) { Write-Host "server PID $($srv[0].ProcessId) in session $($srv[0].SessionId), console host: $hasConsole; working agents: $working; would restart when 0"; return $false }
     if ($working -ne 0) { return $false }   # busy or unreachable: try again next round
 
-    Write-WatchLog "server PID $($srv[0].ProcessId) in session $($srv[0].SessionId); moving it to the desktop"
+    Write-WatchLog "server PID $($srv[0].ProcessId) in session $($srv[0].SessionId) (console host: $hasConsole); restarting it in the desktop session"
     & $herdr server stop 2>$null | Out-Null
     $t = (Get-Date).AddSeconds(20)
     while ((Get-HerdrServer).Count -gt 0 -and (Get-Date) -lt $t) { Start-Sleep -Milliseconds 300 }

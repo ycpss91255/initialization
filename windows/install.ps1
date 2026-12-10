@@ -43,7 +43,7 @@ $definitions = [ordered]@{}
 foreach ($name in $taskScripts.Keys) {
     $destination = Join-Path $env:USERPROFILE $taskScripts[$name]
     $arguments = [Security.SecurityElement]::Escape(
-        ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "{0}"' -f $destination)
+        ('--headless "{0}" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "{1}"' -f $powerShellPath, $destination)
     )
     $runLevel = 'LeastPrivilege'
     $repetition = ''
@@ -78,7 +78,7 @@ foreach ($name in $taskScripts.Keys) {
   </Settings>
   <Actions Context="HerdrUser">
     <Exec>
-      <Command>$powerShell</Command>
+      <Command>$conhost</Command>
       <Arguments>$arguments</Arguments>
     </Exec>
   </Actions>

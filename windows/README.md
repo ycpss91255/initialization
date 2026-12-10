@@ -17,14 +17,14 @@ From this directory, I run:
 .\install.ps1
 ```
 
-I install two hidden PowerShell actions for my interactive logon. The installer
+I install two windowless PowerShell actions (started through `conhost --headless`) for my interactive logon. The installer
 copies their scripts to `%USERPROFILE%` and removes the legacy
 `HerdrSessionGuard` value from my HKCU Run key.
 
 | Task | Run level | Schedule |
 | --- | --- | --- |
 | `HerdrDesktopServer` | Limited | At logon |
-| `HerdrWatchdog` | Highest | At logon with a one-minute delay, then every minute |
+| `HerdrWatchdog` | Highest | Once at logon, with a one-minute delay |
 
 At logon the desktop task starts `herdr server` hidden if no server is running.
 The watchdog starts it if it is missing. If the server is outside the desktop
@@ -32,16 +32,15 @@ session, the watchdog waits until the agent query reports zero working agents.
 It stops the server, terminates any remaining off-desktop server processes, and
 runs the desktop task. The SSH client can then reconnect.
 
-After 10 consecutive healthy checks the watchdog remains idle for the rest
-of the boot. I can inspect its boot-keyed counter in
-`%APPDATA%\herdr\watchdog-state.json` and its log in
-`%APPDATA%\herdr\session-guard.log`.
+The watchdog checks every minute inside one process. After 10 consecutive
+healthy checks it exits, so nothing runs again until the next logon (it also
+gives up after 12 hours). Its log is in `%APPDATA%\herdr\session-guard.log`.
 
 ## Verify
 
 I can validate the task definitions and inspect what the watchdog would do
 from elevated Windows PowerShell on my desktop. These commands leave the
-registered tasks and watchdog state intact:
+registered tasks intact:
 
 ```powershell
 .\install.ps1 -ValidateOnly
@@ -51,7 +50,7 @@ registered tasks and watchdog state intact:
 ## Uninstall
 
 I run `.\install.ps1 -Uninstall` from elevated Windows PowerShell. This removes
-both tasks, the installed script copies, and the watchdog state. It leaves my
+both tasks and the installed script copies. It leaves my
 herdr installation, running server, and log available.
 
 See the [layout decision](ADR-0030.md) and [changelog](CHANGELOG.md).

@@ -47,11 +47,11 @@ foreach ($name in $taskScripts.Keys) {
         ('--headless "{0}" -NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -File "{1}"' -f $powerShellPath, $destination)
     )
     $runLevel = 'LeastPrivilege'
-    $repetition = ''
+    $timeLimit = 'PT5M'
     $delay = ''
     if ($name -eq 'HerdrWatchdog') {
         $runLevel = 'HighestAvailable'
-        $repetition = '<Repetition><Interval>PT1M</Interval></Repetition>'
+        $timeLimit = 'PT13H'
         $delay = '<Delay>PT1M</Delay>'
     }
 
@@ -59,7 +59,6 @@ foreach ($name in $taskScripts.Keys) {
 <Task version="1.2" xmlns="http://schemas.microsoft.com/windows/2004/02/mit/task">
   <Triggers>
     <LogonTrigger>
-      $repetition
       <UserId>$sid</UserId>
       $delay
     </LogonTrigger>
@@ -76,6 +75,7 @@ foreach ($name in $taskScripts.Keys) {
     <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>
     <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>
     <Priority>5</Priority>
+    <ExecutionTimeLimit>$timeLimit</ExecutionTimeLimit>
   </Settings>
   <Actions Context="HerdrUser">
     <Exec>

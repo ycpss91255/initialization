@@ -22,6 +22,9 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Added
 
+- **Windows herdr watchdog.** I can install two interactive scheduled tasks
+  to start herdr at logon and recover an idle server from session 0.
+
 - **`zsh` module (opt-in, installed alongside fish) and `starship` module.**
   `zsh` installs zsh + `zsh-autosuggestions` + `zsh-syntax-highlighting` (apt)
   and clones `zsh-completions`, drops `module/config/zsh` into `~/.config/zsh`

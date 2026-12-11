@@ -694,7 +694,8 @@ function get_github_pkg_latest_version() {
     local _repo="${1:?"${FUNCNAME[0]} need repo."}"
 
     if [[ "$_repo" != *"/"* ]]; then
-        log_fatal "Invalid GitHub repository format: ${_repo}"
+        log_error "Invalid GitHub repository format: ${_repo}"
+        return 1
     fi
 
     local _curl_jq_mode="true"
@@ -731,24 +732,42 @@ function get_github_pkg_latest_version() {
 
     local _url="https://api.github.com/repos/${_repo}/releases/latest"
     local _response=""
+    local _http=""
 
     log_debug "Github repository url: ${_url}"
 
+    # A lookup failure returns non-zero instead of exiting: callers fall back
+    # to a cached version or to the "latest" download URL, and a fatal exit
+    # here made their `|| ...` fallback unreachable (issue #472).
     if [[ "${_curl_jq_mode}" == "true" ]]; then
-        if ! _response=$(curl -fsSL --retry 3 "${_url}"); then
-            log_fatal "Failed to get GitHub API response."
+        if ! _response="$(curl -sSL --retry 3 -w $'\n%{http_code}' "${_url}")"; then
+            log_error "Failed to reach the GitHub API for ${_repo}."
+            return 1
+        fi
+        _http="${_response##*$'\n'}"
+        _response="${_response%$'\n'*}"
+
+        if [[ "${_http}" != "200" ]]; then
+            if [[ "${_http}" == "403" || "${_http}" == "429" ]]; then
+                log_error "GitHub API rate limit reached while looking up ${_repo} (HTTP ${_http}). Try again in a few minutes."
+            else
+                log_error "GitHub API lookup for ${_repo} failed (HTTP ${_http})."
+            fi
+            return 1
         fi
 
-        _outvar="$(printf '%s' "$_response" | jq -er '.tag_name' | sed -E 's/^v//')"
+        _outvar="$(printf '%s' "$_response" | jq -er '.tag_name' | sed -E 's/^v//')" || _outvar=""
     else
         if ! _response=$(wget -qO- --timeout=10 "${_url}"); then
-            log_fatal "Failed to get GitHub API response."
+            log_error "Failed to reach the GitHub API for ${_repo}."
+            return 1
         fi
 
-        _outvar="$(printf '%s' "$_response" | grep -oP '"tag_name":\s*"\K(.*)(?=")' | sed -E 's/^v//')"
+        _outvar="$(printf '%s' "$_response" | grep -oP '"tag_name":\s*"\K(.*)(?=")' | sed -E 's/^v//')" || _outvar=""
     fi
 
     if [[ -z "${_outvar}" ]]; then
-        log_fatal "No valid release version found in url: ${_url}"
+        log_error "No valid release version found in url: ${_url}"
+        return 1
     fi
 }

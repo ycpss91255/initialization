@@ -1,0 +1,23 @@
+font-family = SauceCodePro Nerd Font
+font-size = 12
+font-codepoint-map = "U+3000-U+303F,U+3400-U+4DBF,U+4E00-U+9FFF,U+F900-U+FAFF,U+FF00-U+FFEF=Noto Sans Mono CJK TC"
+
+# Measured row pitch: Ghostty 20px vs GNOME Terminal 21px at font-size=12.
+# 21/20 = 1.05 -> +5% closes the gap.
+adjust-cell-height = 5%
+
+shell-integration-features = ssh-env
+
+# GNOME Terminal has audible-bell=true; `system` triggers GNOME's own
+# "Sound > Alert Sound" setting, matching that behavior (not a custom file).
+bell-features = system,attention,title,no-audio,no-border
+
+keybind = f11=toggle_fullscreen
+keybind = ctrl+enter=unbind
+keybind = ctrl+alt+h=previous_tab
+keybind = ctrl+alt+l=next_tab
+
+# New windows always start in $HOME instead of inheriting the cwd of the
+# last focused terminal (which made them open in ~/Desktop).
+window-inherit-working-directory = false
+working-directory = home

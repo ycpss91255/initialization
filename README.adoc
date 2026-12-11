@@ -23,6 +23,8 @@ On first run the entrypoint checks the tool's own dependencies (`jq` / `curl` / 
 * link:doc/module/INDEX.md[`doc/module/INDEX.md`] — auto-generated module catalog
 * link:doc/prd/init-ubuntu.prd.md[`doc/prd/init-ubuntu.prd.md`] — product spec
 
+For the Windows herdr watchdog, see link:windows/README.md[Windows setup].
+
 == tool/ holding area
 
 `tool/` (relocated from the former module tools directory per PRD §6.5)

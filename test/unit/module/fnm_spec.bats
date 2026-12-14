@@ -430,6 +430,16 @@ _mock_remote() {
     grep -Fq "fnm env --use-on-cd --shell fish" "${FNM_FISH_CONF}"
 }
 
+@test "fish hook runs fnm env only in interactive shells (#475)" {
+    _load_module
+    _sandbox_paths
+    _mock_remote
+    install
+    # fnm env must sit inside the is-interactive guard, not at top level.
+    run awk '/if status is-interactive/{g=1} /fnm env --use-on-cd --shell fish/{print g+0; exit}' "${FNM_FISH_CONF}"
+    assert_output "1"
+}
+
 @test "fish hook embeds the actual install dir" {
     _load_module
     _sandbox_paths

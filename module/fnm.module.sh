@@ -274,7 +274,12 @@ if test -d "\$FNM_PATH"
     if not contains \$FNM_PATH \$PATH
         set -gx PATH \$FNM_PATH \$PATH
     end
-    fnm env --use-on-cd --shell fish | source
+    # Interactive only: every \`fnm env\` leaves a symlink in
+    # \$XDG_RUNTIME_DIR/fnm_multishells that fnm never cleans up, so
+    # non-interactive \`fish -c\` storms exhaust the tmpfs inodes (#475).
+    if status is-interactive
+        fnm env --use-on-cd --shell fish | source
+    end
 end
 EOF
     log_info "[${NAME}] wrote fish hook ${FNM_FISH_CONF}"

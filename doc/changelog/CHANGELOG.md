@@ -50,6 +50,15 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Fixed
 
+- **fnm fish hook no longer exhausts `$XDG_RUNTIME_DIR` inodes** (issue #475):
+  the conf.d snippet ran `fnm env --use-on-cd` in every fish process,
+  including non-interactive `fish -c`. Each call leaves a symlink in
+  `fnm_multishells` that fnm never removes, and frequent `fish -c` spawns
+  filled the `/run/user/<uid>` tmpfs. `fnm env` now runs only under
+  `status is-interactive`; `FNM_PATH` stays on `PATH` for every shell.
+  Existing marker-owned hooks are not rewritten on `upgrade` (write-once);
+  edit them by hand or `purge` + `install`.
+
 - **github-release installs no longer need the `file` utility** (issue #463):
   the archetype fetch path and the fzf / lazydocker fetch paths checked the
   download with `file ... | grep 'gzip compressed'`. `file` is missing on

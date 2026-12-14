@@ -45,7 +45,7 @@ REBOOT_REQUIRED=false
 INSTALL_TARGET_DEFAULT="user-home"
 TEST_VERIFY_CMD="fc-list | grep -qi 'Nerd Font'"
 
-_NERD_FONT_VERSION="v3.4.0"
+_NERD_FONT_VERSION="v3.5.1"
 _NERD_FONTS=("Hack" "FiraCode" "JetBrainsMono")
 _FONTS_DIR="${HOME}/.local/share/fonts"
 

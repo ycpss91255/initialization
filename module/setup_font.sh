@@ -80,7 +80,7 @@ function setup_font() {
         fi
 
         local _download_file="${_font}.tar.xz"
-        local _repo_url="https://github.com/${_github_repo}/releases/latests/download/${_download_file}"
+        local _repo_url="https://github.com/${_github_repo}/releases/latest/download/${_download_file}"
 
         exec_cmd "curl -fsSL --retry 3 -o \"${_tmp_folder}/${_download_file}\" \"${_repo_url}\""
         # verify download file

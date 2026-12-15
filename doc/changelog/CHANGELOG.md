@@ -48,8 +48,16 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   hides `<ins>`, `<mark>` and `<del>` and colours their content (underline,
   added, deleted). Closes #457.
 
+### Changed
+
+- **Nerd Fonts v3.4.0 → v3.5.1.** `module/font.module.sh` pins v3.5.1, and the
+  Windows download links in `README.adoc` point at v3.5.1. Fonts older than
+  v3.2 lack the memory icon (U+EFC5) used by the tmux / herdr status segments.
+
 ### Fixed
 
+- **`module/setup_font.sh` download URL**: `releases/latests/download` is not
+  a GitHub path (404); it is now `releases/latest/download`.
 - **github-release installs no longer need the `file` utility** (issue #463):
   the archetype fetch path and the fzf / lazydocker fetch paths checked the
   download with `file ... | grep 'gzip compressed'`. `file` is missing on

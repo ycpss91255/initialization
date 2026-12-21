@@ -222,3 +222,48 @@ teardown() { teardown_test_env; }
     assert_success
     assert_output --partial "proceeding without integrity check"
 }
+
+# ── Download sniff: gzip magic without the `file` utility ────────────────────
+# `file` is not installed on minimal Ubuntu (Docker images, minimal server
+# installs) and no module declares it, so the github-release path must not
+# depend on it: a missing `file` used to report every valid tarball as
+# "downloaded file is not gzip" and fail the install.
+
+@test "module_is_gzip accepts a gzip file" {
+    local _f="${INIT_UBUNTU_TEST_SCRATCH}/a.gz"
+    printf 'payload' | gzip -c > "${_f}"
+    module_is_gzip "${_f}"
+}
+
+@test "module_is_gzip rejects a non-gzip file (e.g. an HTML error page)" {
+    local _f="${INIT_UBUNTU_TEST_SCRATCH}/a.html"
+    printf '<!DOCTYPE html>\n' > "${_f}"
+    run module_is_gzip "${_f}"
+    assert_failure
+}
+
+@test "module_is_gzip rejects a missing or empty file" {
+    run module_is_gzip "${INIT_UBUNTU_TEST_SCRATCH}/absent"
+    assert_failure
+    : > "${INIT_UBUNTU_TEST_SCRATCH}/empty"
+    run module_is_gzip "${INIT_UBUNTU_TEST_SCRATCH}/empty"
+    assert_failure
+}
+
+@test "module_is_gzip does not need the file utility" {
+    local _f="${INIT_UBUNTU_TEST_SCRATCH}/a.gz" _stub="${INIT_UBUNTU_TEST_SCRATCH}/stub"
+    printf 'payload' | gzip -c > "${_f}"
+    mkdir -p "${_stub}"
+    printf '#!/bin/sh\nexit 127\n' > "${_stub}/file"
+    chmod +x "${_stub}/file"
+    PATH="${_stub}:${PATH}" run module_is_gzip "${_f}"
+    assert_success
+}
+
+@test "github-release fetch paths do not call the file utility" {
+    run grep -nE '(^|[^_[:alnum:]])file "\$\{_tmp\}"' \
+        "${LIB_DIR}/module_helper.sh" \
+        "${REPO_ROOT}/module/fzf.module.sh" \
+        "${REPO_ROOT}/module/lazydocker.module.sh"
+    assert_failure
+}

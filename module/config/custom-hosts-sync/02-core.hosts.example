@@ -1,5 +1,5 @@
-# Custom hosts list -- edit ONLY this file.
-# Location: ~/.config/hosts-custom/hosts.custom
+# Custom hosts fragment -- one file per site / purpose, merged in lexical order.
+# Location: ~/.config/hosts/hosts.d/<NN>-<name>.hosts   (e.g. 00-global.hosts, 10-office.hosts)
 # Synced into /etc/hosts on save by custom-hosts-sync.service.
 
 # <internal-ip> <name>   (examples below use RFC 5737 / RFC 1918 documentation ranges)

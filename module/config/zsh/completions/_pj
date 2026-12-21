@@ -1,0 +1,12 @@
+#compdef pj
+# _pj — complete project names found under $PROJECT_PATHS (plus `open`)
+
+local -a projects
+local _root
+for _root in ${(z)PROJECT_PATHS}; do
+    projects+=("$_root"/*(N/:t))
+done
+if (( CURRENT == 2 )); then
+    projects+=(open)
+fi
+(( ${#projects} )) && _describe -t projects 'project' projects

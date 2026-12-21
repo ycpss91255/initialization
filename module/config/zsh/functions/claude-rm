@@ -1,0 +1,117 @@
+# Trash Claude Code session(s) by customTitle or sessionId prefix
+if (( $# == 0 )); then
+    echo "Usage: claude-rm <customTitle | sessionId-prefix>..."
+    return 1
+fi
+
+local helper="$ZSH_CONFIG_DIR/_claude_sessions.py"
+local _py_title _py_dep
+_py_title="$(cat <<'PY'
+import json, sys
+target = sys.argv[1]
+for line in sys.stdin:
+    s = json.loads(line)
+    if s['title'] == target and s['path'].endswith('.jsonl'):
+        print(s['path'][:-len('.jsonl')])
+PY
+)"
+_py_dep="$(cat <<'PY'
+import json, sys
+target_ids = set(sys.argv[1:])
+for line in sys.stdin:
+    s = json.loads(line)
+    if s.get('forked_from') in target_ids:
+        label = s['title'] or s['first_user'] or '(untitled)'
+        print(label + '  [' + s['session_id'][:8] + ']')
+PY
+)"
+
+# matches stores base paths: ~/.claude/projects/{project}/{sessionId}
+local -a matches=() unmatched=() found=() target_ids=() artifacts=()
+local target base f entry name sid ans d dependents
+
+for target in "$@"; do
+    [[ -z "$target" ]] && continue
+    found=()
+
+    # 1. exact customTitle match (titles come from _claude_sessions.py so
+    #    claude-ls and claude-rm share one rule: the last customTitle wins).
+    for base in ${(f)"$(python3 "$helper" | python3 -c "$_py_title" "$target")"}; do
+        [[ -n "$base" ]] || continue
+        (( ${found[(Ie)$base]} )) || found+=("$base")
+    done
+
+    # 2. fall back to sessionId prefix (both .jsonl and UUID dirs)
+    if (( ${#found} == 0 )); then
+        for f in ~/.claude/projects/*/*.jsonl(N); do
+            sid="${f:t:r}"
+            if [[ "$sid" == "$target"* ]]; then
+                base="${f%.jsonl}"
+                (( ${found[(Ie)$base]} )) || found+=("$base")
+            fi
+        done
+        for entry in ~/.claude/projects/*/*(N/); do
+            name="${entry:t}"
+            [[ "$name" == memory ]] && continue
+            if [[ "$name" == "$target"* ]]; then
+                (( ${found[(Ie)$entry]} )) || found+=("$entry")
+            fi
+        done
+    fi
+
+    if (( ${#found} == 0 )); then
+        unmatched+=("$target")
+    else
+        for base in "${found[@]}"; do
+            (( ${matches[(Ie)$base]} )) || matches+=("$base")
+        done
+    fi
+done
+
+for target in "${unmatched[@]}"; do
+    echo "No session matched \"$target\" (by customTitle or sessionId prefix)"
+done
+
+(( ${#matches} )) || return 1
+
+for base in "${matches[@]}"; do
+    target_ids+=("${base:t}")
+done
+
+# 3. Safety check: any fork sessions depending on the targets?
+dependents="$(python3 "$helper" | python3 -c "$_py_dep" "${target_ids[@]}")"
+
+echo "Found ${#matches} session(s):"
+for base in "${matches[@]}"; do
+    sid="${base:t}"
+    artifacts=()
+    [[ -f "$base.jsonl" ]] && artifacts+=("$base.jsonl")
+    [[ -d "$base" ]] && artifacts+=("$base/")
+    echo "  [$sid]  ${(j:, :)artifacts}"
+done
+
+if [[ -n "$dependents" ]]; then
+    echo
+    echo "Warning: the following fork sessions reference a parent to be deleted and may break:"
+    for d in "${(@f)dependents}"; do
+        [[ -n "$d" ]] && echo "  - $d"
+    done
+    echo
+    read -r "ans?Continue with deletion? Type 'YES' (uppercase) to confirm: "
+    if [[ "$ans" != YES ]]; then
+        echo "Cancelled"
+        return 1
+    fi
+else
+    read -r "ans?Move to trash? [y/N] "
+    if [[ "$ans" != [yY] ]]; then
+        echo "Cancelled"
+        return 1
+    fi
+fi
+
+for base in "${matches[@]}"; do
+    [[ -f "$base.jsonl" ]] && gio trash "$base.jsonl"
+    [[ -d "$base" ]] && gio trash "$base"
+done
+echo "Moved to trash (recoverable from GNOME Trash / ~/.local/share/Trash)"

@@ -1,0 +1,54 @@
+#!/bin/sh
+# check_net <ssid|vpn|addr> ...   exit 0 if the condition holds, 1 if not, 2 on bad usage
+#   check_net ssid NAME [NAME...]               a wireless interface is associated with one of these SSIDs
+#   check_net vpn  NAME [NAME...]               a NetworkManager connection with one of these names is active
+#   check_net addr [-i DEV] PREFIX [PREFIX...]  a local IPv4 address (on DEV, if given) starts with a prefix
+#                                               (for links NetworkManager does not manage, e.g. WireGuard)
+# Used by ~/.ssh/config.d/*.conf:  Match Host x.* exec "check_net ssid MySSID"
+
+usage() {
+    echo "usage: check_net ssid NAME... | check_net vpn NAME... | check_net addr [-i DEV] PREFIX..." >&2
+    exit 2
+}
+
+# any_equal "<lines>" want...   (exact, fixed-string match)
+any_equal() {
+    _lines=$1; shift
+    for _w in "$@"; do printf '%s\n' "$_lines" | grep -qxF -- "$_w" && return 0; done
+    return 1
+}
+
+[ "$#" -ge 2 ] || usage
+cmd=$1; shift
+
+case "$cmd" in
+    ssid)
+        iw_bin=$(command -v iw 2>/dev/null || ls /usr/sbin/iw /sbin/iw 2>/dev/null | head -n1)
+        if [ -n "$iw_bin" ]; then
+            current=$("$iw_bin" dev 2>/dev/null | sed -n 's/^[[:space:]]*ssid //p')   # all wireless interfaces
+        elif command -v nmcli >/dev/null 2>&1; then
+            current=$(nmcli -t -f ACTIVE,SSID device wifi list 2>/dev/null | sed -n 's/^yes://p')
+        else
+            exit 1
+        fi
+        any_equal "$current" "$@"
+        ;;
+    vpn)
+        command -v nmcli >/dev/null 2>&1 || exit 1
+        any_equal "$(nmcli -t -f NAME connection show --active 2>/dev/null)" "$@"
+        ;;
+    addr)
+        dev=
+        if [ "$1" = "-i" ]; then [ "$#" -ge 3 ] || usage; dev=$2; shift 2; fi
+        if [ -n "$dev" ]; then
+            current=$(ip -o -4 addr show dev "$dev" 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4}')
+        else
+            current=$(ip -o -4 addr show 2>/dev/null | awk '{sub(/\/.*/, "", $4); print $4}')
+        fi
+        for want in "$@"; do
+            printf '%s\n' "$current" | awk -v p="$want" 'index($0, p) == 1 { found = 1 } END { exit !found }' && exit 0
+        done
+        exit 1
+        ;;
+    *) usage ;;
+esac

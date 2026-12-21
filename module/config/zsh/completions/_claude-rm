@@ -1,0 +1,30 @@
+#compdef claude-rm
+# _claude-rm — zsh port of completions/claude-rm.fish: complete session titles
+# (or short session ids for untitled ones) with the project as description.
+
+local helper="${ZSH_CONFIG_DIR:-$HOME/.config/zsh}/_claude_sessions.py"
+[[ -r "$helper" ]] || return 1
+
+local _py
+_py="$(cat <<'PY'
+import json, sys
+sessions = [json.loads(l) for l in sys.stdin]
+id_to_label = {s['session_id']: (s['title'] or s['first_user'] or '(untitled)') for s in sessions}
+def esc(t):
+    return t.replace('\\', '\\\\').replace(':', '\\:')
+for s in sessions:
+    desc = s['project']
+    if s['forked_from']:
+        parent = id_to_label.get(s['forked_from'], s['forked_from'][:8])
+        desc += ' [fork of ' + parent + ']'
+    if s['title']:
+        print(esc(s['title']) + ':' + desc)
+    else:
+        hint = s['first_user'] or '(no message)'
+        print(s['session_id'][:8] + ':' + hint + ' - ' + desc)
+PY
+)"
+
+local -a sessions
+sessions=(${(f)"$(python3 "$helper" 2>/dev/null | python3 -c "$_py" 2>/dev/null)"})
+(( ${#sessions} )) && _describe -t sessions 'claude session' sessions

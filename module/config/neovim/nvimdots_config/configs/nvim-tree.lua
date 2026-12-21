@@ -7,12 +7,13 @@ return {
 		end
 
 		-- default mappings
-		api.config.mappings.default_on_attach(bufnr)
+		api.map.on_attach.default(bufnr)
 
-		-- custom mappings
-		vim.keymap.set("n", "<CR>", api.node.open.tab, opts("Open: New Tab"))
-		vim.keymap.set("n", "o", api.node.open.tab, opts("Open: New Tab"))
-		vim.keymap.set("n", "l", api.node.open.tab, opts("Open: New Tab"))
+		-- custom mappings (open in new tab, or jump to existing tab if already open)
+		vim.keymap.set("n", "<CR>", api.node.open.tab_drop, opts("Open: Tab Drop"))
+		vim.keymap.set("n", "o", api.node.open.tab_drop, opts("Open: Tab Drop"))
+		vim.keymap.set("n", "l", api.node.open.tab_drop, opts("Open: Tab Drop"))
+		vim.keymap.set("n", "<2-LeftMouse>", api.node.open.tab_drop, opts("Open: Tab Drop"))
 	end,
 	view = {
 		side = "right",

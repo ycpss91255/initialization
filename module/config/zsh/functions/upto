@@ -1,0 +1,15 @@
+# Jump to a parent directory by its name (fish plugin markcial/upto)
+if (( $# != 1 )); then
+    echo "usage: upto <parent-dir-name>" >&2
+    return 2
+fi
+local _dir="${PWD:h}"
+while [[ "$_dir" != / ]]; do
+    if [[ "${_dir:t}" == "$1" ]]; then
+        cd -- "$_dir"
+        return
+    fi
+    _dir="${_dir:h}"
+done
+echo "upto: '$1' is not in the current path" >&2
+return 1

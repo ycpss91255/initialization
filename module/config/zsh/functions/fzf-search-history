@@ -1,0 +1,26 @@
+# Ctrl-R: search command history, replace the whole command line with the
+# selected commands (fish: _fzf_search_history). SHARE_HISTORY has already
+# merged other sessions' commands (fish: `history merge`).
+local sel rc line num
+local -a cmds
+# One record per event: "NUM<TAB>MM-DD HH:MM:SS │ command". fc -l escapes
+# newlines of multi-line commands, so the real text is taken from $history[NUM]
+# after selection; fzf only shows fields 2...
+sel="$(fc -rl -t '%m-%d %H:%M:%S' 1 \
+    | command awk '{ n = $1; sub(/\*$/, "", n); t = $2 " " $3
+                     l = $0; sub(/^ *[0-9]+\*? +[0-9][0-9]-[0-9][0-9] [0-9:]+ +/, "", l)
+                     printf "%s\t%s │ %s\n", n, t, l }' \
+    | fzf-wrapper --delimiter=$'\t' --with-nth=2.. --multi --scheme=history --prompt="History> " \
+        --query="$BUFFER" \
+        --preview="zsh ${(q)ZSH_CONFIG_DIR}/fzf-preview.zsh hist {}" \
+        --preview-window="bottom:3:wrap")"
+rc=$?
+if (( rc == 0 )) && [[ -n "$sel" ]]; then
+    for line in "${(@f)sel}"; do
+        num="${line%%$'\t'*}"
+        cmds+=("${history[$num]}")
+    done
+    BUFFER="${(F)cmds}"
+    CURSOR=${#BUFFER}
+fi
+zle reset-prompt

@@ -92,6 +92,23 @@ _mock_fish() {
     }
 }
 
+# Stub `fish` executables on PATH (a real file, not a function, so shellcheck
+# does not flag it as unreachable). The logging one appends every call to
+# fish.log; with TIDE_FAIL=1 the `tide configure` call exits non-zero.
+_stub_fish_on_path() {
+    mkdir -p "${INIT_UBUNTU_TEST_SCRATCH}/stub-bin"
+    cat > "${INIT_UBUNTU_TEST_SCRATCH}/stub-bin/fish" <<'STUB'
+#!/usr/bin/env bash
+printf 'fish-called: %s\n' "$*" >> "${INIT_UBUNTU_TEST_SCRATCH}/fish.log"
+if [[ "${TIDE_FAIL:-0}" == "1" && "$*" == *"tide configure"* ]]; then
+    exit 1
+fi
+exit 0
+STUB
+    chmod +x "${INIT_UBUNTU_TEST_SCRATCH}/stub-bin/fish"
+    export PATH="${INIT_UBUNTU_TEST_SCRATCH}/stub-bin:${PATH}"
+}
+
 # sudo mock: records the command line, MOCK_SUDO_RC (default 0).
 _mock_sudo() {
     sudo() {
@@ -114,6 +131,7 @@ _mock_backup_file() {
 # config drop real; each prints a marker so chaining can be asserted.
 _mock_fisher_and_chsh() {
     _install_fisher_plugins()      { printf 'fisher-plugins-run\n'; }
+    _configure_tide_prompt()       { printf 'tide-configure-run\n'; }
     _switch_default_shell_to_fish() { printf 'chsh-run\n'; }
 }
 
@@ -145,6 +163,11 @@ _mock_fisher_and_chsh() {
     # The macros now emit the full lifecycle incl. doctor (module_default_doctor).
     _load_module
     run declare -F doctor
+    assert_success
+}
+
+@test "shipped config.fish suppresses the welcome greeting" {
+    run grep -x 'set -g fish_greeting' "${MODULE_DIR}/config/fish/config.fish"
     assert_success
 }
 
@@ -421,6 +444,27 @@ _mock_fisher_and_chsh() {
 
 # ── install: config drop + fisher + chsh chain ───────────────────────────────
 
+@test "install merges into a pre-existing ~/.config/fish without nesting" {
+    _scratch_home
+    _load_module
+    _mock_apt_defaults
+    _mock_fisher_and_chsh
+    _mock_backup_file
+    mkdir -p "${HOME}/.config/fish/conf.d"
+    printf '%s\n' '# other tool' > "${HOME}/.config/fish/conf.d/other.fish"
+    run install
+    assert_success
+    [[ -f "${HOME}/.config/fish/config.fish" ]]
+    [[ ! -e "${HOME}/.config/fish/fish" ]]
+    [[ -f "${HOME}/.config/fish/conf.d/other.fish" ]]
+}
+
+@test "shipped fish config does not carry files that fisher plugins own" {
+    # A repo copy of conf.d/fzf.fish makes `fisher install patrickf1/fzf.fish`
+    # abort with "please remove or move conflicting files first".
+    [[ ! -e "${MODULE_DIR}/config/fish/conf.d/fzf.fish" ]]
+}
+
 @test "install drops the repo fish config into ~/.config/fish" {
     _scratch_home
     _load_module
@@ -432,7 +476,7 @@ _mock_fisher_and_chsh() {
     [[ -f "${HOME}/.config/fish/config.fish" ]]
 }
 
-@test "install chains config drop -> fisher plugins -> chsh" {
+@test "install chains config drop -> fisher plugins -> tide configure -> chsh" {
     _scratch_home
     _load_module
     _mock_apt_defaults
@@ -441,7 +485,18 @@ _mock_fisher_and_chsh() {
     assert_success
     assert_output --partial "dropped fish config"
     assert_output --partial "fisher-plugins-run"
+    assert_output --partial "tide-configure-run"
     assert_output --partial "chsh-run"
+}
+
+@test "upgrade does not reconfigure the tide prompt" {
+    _scratch_home
+    _load_module
+    _mock_apt_defaults
+    _mock_fisher_and_chsh
+    run upgrade
+    assert_success
+    refute_output --partial "tide-configure-run"
 }
 
 @test "_install_fish_config backs up an existing fish config first" {
@@ -499,6 +554,43 @@ _mock_fisher_and_chsh() {
     run install
     assert_success
     [[ ! -e "${INIT_UBUNTU_STATE_DIR}/versions/fish" ]]
+}
+
+# ── tide prompt ──────────────────────────────────────────────────────────────
+
+@test "_configure_tide_prompt skips with a warning when fish is not on PATH" {
+    _load_module
+    PATH="${INIT_UBUNTU_TEST_SCRATCH}/empty-path" run _configure_tide_prompt
+    assert_success
+    assert_output --partial "not on PATH"
+}
+
+@test "_configure_tide_prompt skips when the tide plugin is not installed" {
+    _load_module
+    _mock_fish
+    MOCK_FISH_RC=1 run _configure_tide_prompt
+    assert_success
+    assert_output --partial "tide plugin not installed"
+}
+
+@test "_configure_tide_prompt runs tide configure with the pinned look" {
+    _load_module
+    _stub_fish_on_path
+    run _configure_tide_prompt
+    assert_success
+    run cat "${INIT_UBUNTU_TEST_SCRATCH}/fish.log"
+    assert_output --partial "tide configure --auto"
+    assert_output --partial "--style=Classic"
+    assert_output --partial "--icons='Many icons'"
+    assert_output --partial "--transient=Yes"
+}
+
+@test "_configure_tide_prompt only warns when tide configure fails" {
+    _load_module
+    _stub_fish_on_path
+    TIDE_FAIL=1 run _configure_tide_prompt
+    assert_success
+    assert_output --partial "tide configure failed"
 }
 
 # ── fisher plugins ───────────────────────────────────────────────────────────
@@ -919,4 +1011,38 @@ _CLAUDE_SESSIONS_PY="${MODULE_DIR}/config/fish/_claude_sessions.py"
     run grep -F 'i > 50' "${_CLAUDE_SESSIONS_PY}"
     assert_failure
     grep -Fq 'title = d["customTitle"]' "${_CLAUDE_SESSIONS_PY}"
+}
+
+# ── keychain snippet: keys from ~/.ssh/config AND config.d drop-ins ──────────
+# ssh-config ships `Include config.d/*.conf` and puts host entries (with their
+# IdentityFile lines) in ~/.ssh/config.d/<NN>-<name>.conf (#440). The snippet
+# must load those keys too, and keychain must print syntax for THIS shell
+# whatever $SHELL says (fish/zsh/bash coexist).
+_kc_fixture() {
+    local _home="${INIT_UBUNTU_TEST_SCRATCH}/kc-home" _stub="${INIT_UBUNTU_TEST_SCRATCH}/kc-bin"
+    mkdir -p "${_home}/.ssh/config.d" "${_stub}"
+    printf 'Include config.d/*.conf\nHost top\n    IdentityFile ~/.ssh/id_top\n' > "${_home}/.ssh/config"
+    printf 'Host a\n    IdentityFile ~/.ssh/id_dropin\n' > "${_home}/.ssh/config.d/10-a.conf"
+    printf 'Host b\n    IdentityFile ~/.ssh/id_ignored\n' > "${_home}/.ssh/config.d/README.txt"
+    cat > "${_stub}/keychain" <<STUB
+#!/bin/sh
+printf 'SHELL=%s ARGS=%s\n' "\$SHELL" "\$*" >> "${INIT_UBUNTU_TEST_SCRATCH}/kc.log"
+STUB
+    chmod +x "${_stub}/keychain"
+    KC_HOME="${_home}"
+    KC_PATH="${_stub}:${PATH}"
+    KC_LOG="${INIT_UBUNTU_TEST_SCRATCH}/kc.log"
+}
+
+@test "keychain.fish loads IdentityFile keys from config.d drop-ins with fish syntax" {
+    command -v fish >/dev/null 2>&1 || skip "fish not installed"
+    _kc_fixture
+    HOME="${KC_HOME}" PATH="${KC_PATH}" SHELL=/bin/bash XDG_RUNTIME_DIR="" \
+        run fish --no-config -i -c "source '${MODULE_DIR}/config/fish/conf.d/keychain.fish'" </dev/null
+    # conf.d return codes are ignored by fish; assert on what keychain received.
+    run cat "${KC_LOG}"
+    assert_output --partial "${KC_HOME}/.ssh/id_top"
+    assert_output --partial "${KC_HOME}/.ssh/id_dropin"
+    refute_output --partial "id_ignored"
+    assert_output --regexp 'SHELL=[^ ]*fish '
 }

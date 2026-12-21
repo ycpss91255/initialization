@@ -1,0 +1,13 @@
+# Run the docker container: ./run.sh in the given dir (default: current dir)
+local _script_dir="${1:-$(pwd -P)}"
+local _run_script="$_script_dir/run.sh"
+
+if [[ ! -x "$_run_script" ]]; then
+    printf '%s is not found or not executable.\n' "$_run_script"
+    return 1
+fi
+
+"$_run_script" || {
+    printf '%s script run failed.\n' "$_run_script"
+    return 1
+}

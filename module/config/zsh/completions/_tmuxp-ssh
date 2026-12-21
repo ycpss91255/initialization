@@ -1,0 +1,8 @@
+#compdef tmuxp-ssh
+# _tmuxp-ssh — zsh port of completions/tmuxp-ssh.fish
+
+_arguments \
+    '(-d --detach)'{-d,--detach}'[Do not attach after loading]' \
+    '(-w --workspace)'{-w,--workspace}'[Subdir under remote home]:path (relative to remote home): ' \
+    '1:ssh host:_hosts' \
+    '2:session name: '

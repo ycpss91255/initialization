@@ -58,6 +58,30 @@ export -f _discover_sh
     refute_output --partial "small-tools/"
 }
 
+# ── zsh discovery: the zsh module's own config is syntax-checked ─────────────
+
+_discover_zsh() {
+    # shellcheck source=/dev/null  # real ci.sh; sourcing only defines funcs
+    source "${REPO_ROOT}/script/ci/ci.sh"
+    _find_lintable_zsh | tr '\0' '\n'
+}
+export -f _discover_zsh
+
+@test "zsh discovery covers .zshrc, conf.d, extension-less functions/completions" {
+    run bash -c "REPO_ROOT='${REPO_ROOT}' _discover_zsh"
+    assert_success
+    assert_line --partial "module/config/zsh/.zshrc"
+    assert_line --partial "module/config/zsh/conf.d/60-integrations.zsh"
+    assert_line --partial "module/config/zsh/functions/pj"
+    assert_line --partial "module/config/zsh/completions/_setup_ubuntu"
+}
+
+@test "zsh discovery skips the starship.toml prompt config (not shell code)" {
+    run bash -c "REPO_ROOT='${REPO_ROOT}' _discover_zsh"
+    assert_success
+    refute_output --partial "starship.toml"
+}
+
 # ── ShellCheck discovery: real-repo smoke ────────────────────────────────────
 #
 # Bug: `_find_lintable_sh` collected *.sh/*.bash/*.bats with a raw `find`, which

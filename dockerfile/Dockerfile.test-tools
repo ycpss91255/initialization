@@ -130,6 +130,7 @@ RUN apk add --no-cache \
         make \
         just \
         fish \
+        zsh \
         python3 \
         dialog ncurses-terminfo \
         newt \

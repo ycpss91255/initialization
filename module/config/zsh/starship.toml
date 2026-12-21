@@ -1,0 +1,82 @@
+# starship prompt — mirrors the tide@v6 setup in module/config/fish
+# (tide_left_prompt_items = pwd git newline character,
+#  tide_right_prompt_items = status cmd_duration context jobs + languages,
+#  tide_prompt_add_newline_before = true, tide_character_icon = ❯).
+# Needs a Nerd Font only if you re-enable the icon symbols below.
+
+add_newline = true
+command_timeout = 500
+scan_timeout = 30
+
+format = """
+$directory\
+$git_branch\
+$git_status\
+$line_break\
+$character"""
+
+right_format = """
+$status\
+$cmd_duration\
+$username\
+$hostname\
+$jobs\
+$direnv\
+$bun\
+$nodejs\
+$python\
+$rust\
+$java\
+$php\
+$ruby\
+$golang\
+$terraform\
+$aws\
+$gcloud\
+$kubernetes\
+$nix_shell\
+$crystal\
+$elixir\
+$zig"""
+
+[character]
+success_symbol = "[❯](bold green)"
+error_symbol = "[❯](bold red)"
+
+[directory]
+truncation_length = 3
+truncate_to_repo = true
+style = "bold cyan"
+
+[git_branch]
+format = "[$branch]($style) "
+style = "bold green"
+
+[git_status]
+format = "([$all_status$ahead_behind]($style) )"
+style = "bold yellow"
+
+[status]
+disabled = false
+format = "[$status]($style) "
+style = "bold red"
+
+[cmd_duration]
+min_time = 3000
+format = "[$duration]($style) "
+style = "yellow"
+
+# tide's `context` item: user@host only over ssh or as root
+[username]
+format = "[$user]($style)"
+style_user = "dimmed white"
+show_always = false
+
+[hostname]
+ssh_only = true
+format = "[@$hostname]($style) "
+style = "dimmed white"
+
+[jobs]
+symbol = "✦"
+format = "[$symbol$number]($style) "

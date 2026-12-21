@@ -1,0 +1,30 @@
+# Ctrl-V: search shell variables with a preview of their value and type,
+# replace the current token with the selected names (fish: _fzf_search_variables).
+# A leading $ on the token is kept: $HO<Ctrl-V> -> $HOME.
+local token query sel rc dump n
+local -a names out
+fzf-token get; token="$REPLY"
+query="${token#\$}"
+
+# Huge special parameters make the dump slow and are useless to browse.
+names=(${(ko)parameters:#(history|historywords|commands|functions|functions_source|aliases|galiases|saliases|dis_*|builtins|reswords|widgets|_comps|_patcomps|_services|parameters|options|modules|nameddirs|userdirs|termcap|terminfo|jobtexts|jobdirs|jobstates|mapfile|usergroups)})
+dump="$(mktemp -t fzf-vars.XXXXXX)" || { zle reset-prompt; return 1 }
+for n in $names; do
+    print -r -- "@@$n"
+    typeset -p -- "$n" 2>/dev/null
+done > "$dump"
+
+sel="$(print -rl -- $names | fzf-wrapper \
+    --preview="zsh ${(q)ZSH_CONFIG_DIR}/fzf-preview.zsh var {} ${(q)dump}" \
+    --prompt="Variables> " --preview-window="wrap" --multi --query="$query")"
+rc=$?
+command rm -f -- "$dump"
+if (( rc == 0 )) && [[ -n "$sel" ]]; then
+    out=("${(@f)sel}")
+    if [[ "$token" == \$* ]]; then
+        fzf-token put "${(j: :)${(@)out/#/\$}}"
+    else
+        fzf-token put "${(j: :)out}"
+    fi
+fi
+zle reset-prompt

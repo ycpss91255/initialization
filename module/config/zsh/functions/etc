@@ -1,0 +1,14 @@
+# Edit the tmux configuration file
+local _file="$HOME/.config/tmux/tmux.conf"
+
+if [[ -z "$EDITOR" ]]; then
+    printf 'EDITOR environment variable is not set.\n'
+    return 1
+fi
+
+if [[ ! -f "$_file" ]]; then
+    printf '%s is not found.\n' "$_file"
+    return 1
+fi
+
+${(z)EDITOR} "$_file"

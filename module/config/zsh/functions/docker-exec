@@ -1,0 +1,9 @@
+# Open a bash shell in a container (default: the first running one)
+local _container="${1:-$(docker ps -q | head -n 1)}"
+
+if [[ -z "$_container" ]]; then
+    printf 'No running container found\n'
+    return 1
+fi
+
+docker exec -it "$_container" /usr/bin/env bash

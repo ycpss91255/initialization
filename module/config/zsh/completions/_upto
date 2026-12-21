@@ -1,0 +1,6 @@
+#compdef upto
+# _upto — complete with the directory names on the way up from $PWD
+
+local -a parents
+parents=(${(s:/:)PWD:h})
+(( ${#parents} )) && _describe -t directories 'parent directory' parents

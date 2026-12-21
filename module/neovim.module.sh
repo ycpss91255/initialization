@@ -27,8 +27,8 @@ CATEGORY="recommended"
 TAGS=("editor" "cli")
 HOMEPAGE="https://neovim.io/"
 declare -gA DESCRIPTION=(
-    [en]="Neovim editor + nvimdots personal config"
-    [zh-TW]="Neovim 編輯器 + nvimdots 個人設定"
+    [en]="Neovim editor + slim nvimdots config (docs-only LSP, no AI)"
+    [zh-TW]="Neovim 編輯器 + 精簡 nvimdots 設定(僅文件類 LSP、無 AI)"
 )
 declare -gA POST_INSTALL_MESSAGE=(
     [en]="First launch will sync plugins via lazy.nvim — wait a moment before using."
@@ -60,13 +60,17 @@ CONFIG_PATHS=(
 )
 module_use_github_release_archetype
 
-# Override install: archetype handles the binary, then drop nvimdots config,
-# then provision the pynvim python provider (nvimdots' python-based plugins and
-# `:checkhealth provider` expect it — see _provision_pynvim_provider).
+# nvimdots upstream (https://github.com/ayamir/nvimdots) is pinned to a commit
+# so the plugin lockfile and the settings API the overlay targets stay in step.
+# Bump NVIMDOTS_REF deliberately; override NVIMDOTS_REPO for a mirror / tests.
+NVIMDOTS_REPO="${NVIMDOTS_REPO:-https://github.com/ayamir/nvimdots.git}"
+NVIMDOTS_REF="${NVIMDOTS_REF:-0ad76fdd2b790a18e15400e62e0526bafa8dde9f}"
+
+# Override install: archetype handles the binary, then lay down nvimdots
+# (upstream clone at the pinned ref) with this repo's slim overlay on top.
 install() {
     module_default_github_release_install || return $?
     _install_nvimdots_config
-    _provision_pynvim_provider
 }
 
 detect() {
@@ -77,48 +81,35 @@ is_recommended() {
 }
 
 # ── Private helpers ─────────────────────────────────────────────────────────
+# Layout: ~/.config/nvim is the upstream nvimdots checkout; the overlay in
+# module/config/neovim/nvimdots_config/ lands in lua/user/ (the directory
+# nvimdots merges over its defaults). Plugins are synced on first launch.
 _install_nvimdots_config() {
     if [[ "${INIT_UBUNTU_DRY_RUN:-false}" == "true" ]]; then
-        log_info "[${NAME}] [DRY-RUN] would drop nvimdots config to ~/.config/nvim"
+        log_info "[${NAME}] [DRY-RUN] would clone nvimdots @ ${NVIMDOTS_REF:0:7} to ~/.config/nvim and overlay lua/user"
         return 0
     fi
-    local _src="${MODULE_DIR:-${BASH_SOURCE[0]%/*}}/config/neovim"
+    local _src="${MODULE_DIR:-${BASH_SOURCE[0]%/*}}/config/neovim/nvimdots_config"
     [[ -d "${_src}" ]] || { log_warn "[${NAME}] neovim config dir missing: ${_src}"; return 0; }
-    if [[ -d "${HOME}/.config/nvim" ]] && declare -F backup_file >/dev/null 2>&1; then
-        backup_file "${HOME}/.config/nvim" || true
+    command -v git >/dev/null 2>&1 || { log_warn "[${NAME}] git unavailable; skipping nvimdots config"; return 0; }
+
+    local _dst="${HOME}/.config/nvim"
+    if [[ -e "${_dst}" ]]; then
+        if declare -F backup_file >/dev/null 2>&1; then
+            backup_file "${_dst}" || { log_warn "[${NAME}] backup of ${_dst} failed; leaving it untouched"; return 0; }
+        fi
+        rm -rf -- "${_dst}"
     fi
     mkdir -p "${HOME}/.config"
-    cp -r "${_src}" "${HOME}/.config/nvim"
-    log_info "[${NAME}] dropped nvim config -> ${HOME}/.config/nvim"
-}
-
-# Provision the pynvim python provider. pynvim is the Python client library
-# Neovim uses for its python3 provider (`:help provider-python`); nvimdots'
-# python-backed plugins and `:checkhealth provider.python` expect it. It is a
-# library, NOT a standalone CLI, so it is intentionally not its own module —
-# it is provisioned here as a documented dependency of the neovim editor via
-# Ubuntu's `python3-pynvim` apt package. Best-effort: a missing apt-get or a
-# failed install only warns (never aborts install() — the editor is fully
-# usable without the python provider; the user can add it later with
-# `sudo apt-get install python3-pynvim` or `:checkhealth`).
-_provision_pynvim_provider() {
-    if [[ "${INIT_UBUNTU_DRY_RUN:-false}" == "true" ]]; then
-        log_info "[${NAME}] [DRY-RUN] would install pynvim (python3-pynvim provider)"
+    if ! { git clone --quiet "${NVIMDOTS_REPO}" "${_dst}" \
+           && git -C "${_dst}" checkout --quiet "${NVIMDOTS_REF}"; }; then
+        log_warn "[${NAME}] nvimdots clone/checkout failed (${NVIMDOTS_REPO} @ ${NVIMDOTS_REF:0:7}); config not installed"
+        rm -rf -- "${_dst}"
         return 0
     fi
-    command -v apt-get >/dev/null 2>&1 || {
-        log_warn "[${NAME}] apt-get unavailable; skipping pynvim provider (install python3-pynvim manually)"
-        return 0
-    }
-    log_info "[${NAME}] provisioning pynvim (python3 provider)..."
-    if command -v sudo >/dev/null 2>&1; then
-        sudo apt-get install -y python3-pynvim >/dev/null 2>&1 || \
-            log_warn "[${NAME}] pynvim install failed; run 'sudo apt-get install python3-pynvim' or ':checkhealth provider' inside nvim"
-    else
-        apt-get install -y python3-pynvim >/dev/null 2>&1 || \
-            log_warn "[${NAME}] pynvim install failed; install python3-pynvim manually"
-    fi
-    return 0
+    mkdir -p "${_dst}/lua/user"
+    cp -r -- "${_src}/." "${_dst}/lua/user/"
+    log_info "[${NAME}] nvimdots @ ${NVIMDOTS_REF:0:7} + overlay -> ${_dst}"
 }
 
 # ── Standalone footer ───────────────────────────────────────────────────────

@@ -1,0 +1,8 @@
+# fzf with fzf.fish's defaults (fish: _fzf_wrapper). SHELL is zsh so preview
+# commands run under zsh; the defaults apply only when the user set neither
+# FZF_DEFAULT_OPTS nor FZF_DEFAULT_OPTS_FILE.
+local -x SHELL="${commands[zsh]:-/bin/zsh}"
+if [[ -z "${FZF_DEFAULT_OPTS+x}" && -z "${FZF_DEFAULT_OPTS_FILE+x}" ]]; then
+    local -x FZF_DEFAULT_OPTS='--cycle --layout=reverse --border --height=90% --preview-window=wrap --marker="*"'
+fi
+command fzf "$@"

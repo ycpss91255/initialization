@@ -1,0 +1,51 @@
+#compdef setup_ubuntu
+# _setup_ubuntu — zsh completion for the setup_ubuntu CLI (zsh port of
+# completions/setup_ubuntu.fish). Module names come live from
+# `setup_ubuntu list`, so completion tracks the registry; errors degrade to
+# an empty list.
+
+local -a subcommands mods
+subcommands=(
+    'install:Install modules (with deps)'
+    'remove:Remove modules (config retained)'
+    'purge:Remove modules + their config'
+    'upgrade:Run upgrade() for modules'
+    'verify:Run verify() for modules'
+    'list:List registered modules'
+    'show:Print a module'\''s metadata'
+    'detect:Print host environment'
+    'search:Search modules by keyword'
+    'doctor:Compare state vs system'
+    'config:Read/write config.ini'
+    'sync:Push/pull state over SSH'
+    'export:Export sync section of state'
+    'import:Import a state payload'
+    'help:Show help'
+    'version:Show tool version'
+)
+
+_arguments -C \
+    '--dry-run[Print intended actions without executing]' \
+    '(-y --yes)'{-y,--yes}'[Assume yes to interactive prompts]' \
+    '--no-deps[Skip dependency resolution]' \
+    '(-v --verbose)'{-v,--verbose}'[Stream child command output live]' \
+    '--quiet[Suppress progress lines]' \
+    '--json[Machine-readable output]' \
+    '--installed[With list: show installed modules]' \
+    '--color=[ANSI color mode]:mode:(auto always never)' \
+    '1: :->subcommand' \
+    '*:: :->args'
+
+case "$state" in
+    subcommand)
+        _describe -t commands 'setup_ubuntu subcommand' subcommands
+        ;;
+    args)
+        case "${words[1]}" in
+            install|remove|purge|upgrade|verify|show)
+                mods=(${(f)"$(setup_ubuntu list 2>/dev/null | awk 'NR > 1 { print $1 }')"})
+                (( ${#mods} )) && _describe -t modules 'module' mods
+                ;;
+        esac
+        ;;
+esac

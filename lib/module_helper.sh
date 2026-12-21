@@ -396,6 +396,17 @@ module_verify_sha256() {
     [[ "${_actual}" == "${_expected}" ]]
 }
 
+# module_is_gzip <file>
+#   True when <file> starts with the gzip magic bytes (1f 8b). Used to reject
+#   a non-tarball download (an HTML error page, a truncated redirect) before
+#   extraction. Reads the header with od (coreutils) instead of `file`, which
+#   minimal Ubuntu images do not ship and no module declares as a dependency.
+module_is_gzip() {
+    local _file="${1:?file}"
+    [[ -f "${_file}" ]] || return 1
+    [[ "$(od -An -tx1 -N2 -- "${_file}" 2>/dev/null | tr -d ' \n')" == "1f8b" ]]
+}
+
 # _module_checksum_lookup <sums-file> <asset-name>
 #   Print the sha256 hex for <asset-name> from a `sha256sum`-format file
 #   (`<hex>  <name>`, optionally `*name` for binary mode / `./name`). Empty
@@ -512,7 +523,7 @@ _module_github_release_fetch_and_install() {
         rm -f "${_tmp}"
         return 1
     fi
-    if ! file "${_tmp}" 2>/dev/null | grep -q 'gzip compressed'; then
+    if ! module_is_gzip "${_tmp}"; then
         log_error "[${NAME}] downloaded file is not gzip: ${_tmp}"
         rm -f "${_tmp}"
         return 1

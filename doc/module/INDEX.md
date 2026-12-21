@@ -65,7 +65,7 @@ to the module source.
 | [mscorefonts](../../module/mscorefonts.module.sh) | optional | font desktop | Microsoft core fonts — Times New Roman, Arial, Courier New, ... (apt ttf-mscorefonts-installer) |
 | [nas-mount](../../module/nas-mount.module.sh) | optional | network storage | NAS CIFS/SMB auto-mount (cifs-utils + autofs + smbclient) |
 | [ncdu](../../module/ncdu.module.sh) | optional | monitor disk tui | ncdu — ncurses disk usage analyzer (TUI) |
-| [neovim](../../module/neovim.module.sh) | recommended | editor cli | Neovim editor + nvimdots personal config |
+| [neovim](../../module/neovim.module.sh) | recommended | editor cli | Neovim editor + slim nvimdots config (docs-only LSP, no AI) |
 | [net-tools](../../module/net-tools.module.sh) | optional | network cli | net-tools — legacy net utilities (ifconfig/netstat/route/arp) |
 | [nmap](../../module/nmap.module.sh) | optional | monitoring | nmap — network mapper / port scanner for discovery and auditing (apt nmap package) |
 | [nmon](../../module/nmon.module.sh) | optional | monitoring | nmon — system performance monitor (CPU / memory / disk / net, apt nmon package) |
@@ -83,8 +83,9 @@ to the module source.
 | [shell](../../module/shell.module.sh) | recommended | shell core | Shell session basics: ssh client, keychain, xclip |
 | [snapd](../../module/snapd.module.sh) | optional | packaging cli | snapd — snap package daemon (install and manage snaps) |
 | [spotify-client](../../module/spotify-client.module.sh) | optional | media gui | Spotify — music streaming desktop client (upstream apt repository) |
-| [ssh-config](../../module/ssh-config.module.sh) | optional | config ssh dotfile | Personal ~/.ssh/config templates (per-host alias and key map) |
+| [ssh-config](../../module/ssh-config.module.sh) | optional | config ssh dotfile | Personal ~/.ssh/config bootstrap + config.d/*.conf drop-ins (per-site host alias and key map) + check_net helper |
 | [sshfs](../../module/sshfs.module.sh) | optional | network filesystem | sshfs — mount a remote filesystem over SSH (FUSE) |
+| [starship](../../module/starship.module.sh) | optional | shell cli-essentials | starship cross-shell prompt (single-binary GitHub release) |
 | [tealdeer](../../module/tealdeer.module.sh) | optional | cli documentation | tealdeer — fast Rust tldr client (community man-page examples), binary: tldr |
 | [thefuck](../../module/thefuck.module.sh) | optional | shell cli | thefuck — corrects your previous mistyped console command, pipx-managed |
 | [thunderbird](../../module/thunderbird.module.sh) | optional | email gui | Thunderbird — email client as a real .deb (ppa:mozillateam/ppa, not the snap) |
@@ -104,3 +105,4 @@ to the module source.
 | [xsel](../../module/xsel.module.sh) | optional | cli clipboard | xsel — command-line X11 selection/clipboard manipulation tool |
 | [yazi](../../module/yazi.module.sh) | optional | filemgr | yazi — blazing-fast TUI file manager + shell alias yz='yazi' |
 | [zoxide](../../module/zoxide.module.sh) | optional | cli-essentials | zoxide smarter cd command (cd is aliased to z) |
+| [zsh](../../module/zsh.module.sh) | optional | shell zsh | zsh + starship prompt + autosuggestions/syntax-highlighting/completions + user config (fish stays; no chsh) |

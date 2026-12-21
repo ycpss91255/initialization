@@ -1,0 +1,19 @@
+# Source tmux config
+local _file="$HOME/.config/tmux/tmux.conf"
+
+if (( ! $+commands[tmux] )); then
+    echo "tmux is not installed."
+    return 1
+fi
+
+if ! tmux info &>/dev/null; then
+    echo "No tmux server is running."
+    return 1
+fi
+
+if [[ ! -f "$_file" ]]; then
+    printf '%s is not found.\n' "$_file"
+    return 1
+fi
+
+tmux source-file "$_file" && printf 'Sourced %s\n' "$_file"

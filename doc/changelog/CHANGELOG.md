@@ -20,7 +20,94 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ## [Unreleased]
 
+### Added
+
+- **`zsh` module (opt-in, installed alongside fish) and `starship` module.**
+  `zsh` installs zsh + `zsh-autosuggestions` + `zsh-syntax-highlighting` (apt)
+  and clones `zsh-completions`, drops `module/config/zsh` into `~/.config/zsh`
+  (merged with `cp -a`, never nested) and appends one marker line to
+  `~/.zshrc` (existing content kept; purge removes only that line). No
+  oh-my-zsh. The default shell is **not** changed unless
+  `INIT_UBUNTU_ZSH_CHSH=1`. The config mirrors `module/config/fish`: PATH /
+  `EDITOR` / `PROJECT_PATHS`, keychain, aliases, the fzf.fish key bindings as zle widgets (Ctrl-Alt-F/L/S/P, Ctrl-R, Ctrl-V; see `doc/guide/zsh.md`; fzf's stock Ctrl-T / Alt-C / `**` completion are not bound because fish has none of them, and Ctrl-V is no longer `quoted-insert`, pasting is unaffected), zoxide, a
+  sponge-style history (failed commands stay in the session but are not saved),
+  fish-like Up/Down prefix search, the 15 functions (`efc`/`sfc`/`ehk` become
+  `ezc`/`szc`/`ezk`; `upto` and `pj` replace the fish plugins) and zsh
+  completions for `setup_ubuntu`, `tmuxp-ssh` and `claude-rm`. `starship`
+  (GitHub-release binary, no rc edits) replaces tide; `starship.toml` copies
+  tide's layout. `.zshrc` sets `INTERACTIVE_COMMENTS` and a 24h-cached
+  `compinit`; `EXTENDED_GLOB` is scoped to the compinit function because a
+  global one makes `git show HEAD^` fail. CI gains a `zsh -n` pass over
+  `module/config/zsh/**`, and the test-tools image gains `zsh`.
+- **`neovim` overlay keeps the tab workflow.** `configs/nvim-tree.lua` opens
+  files with `tab_drop` (jump to the tab that already shows the file, also on
+  double click), the new `configs/bufferline.lua` shows tabs instead of
+  buffers and hides the NvimTree pseudo-buffer, `keymap/ui.lua` binds `<A-q>`
+  to close the tab (or the buffer when it is the last tab), and `options.lua`
+  sets `netrw_browse_split = 3`. The new `configs/render-markdown.lua`
+  hides `<ins>`, `<mark>` and `<del>` and colours their content (underline,
+  added, deleted). Closes #457.
+
+### Changed
+
+- **Nerd Fonts v3.4.0 → v3.5.1.** `module/font.module.sh` pins v3.5.1, and the
+  Windows download links in `README.adoc` point at v3.5.1. Fonts older than
+  v3.2 lack the memory icon (U+EFC5) used by the tmux / herdr status segments.
+
 ### Fixed
+
+- **`module/setup_font.sh` download URL**: `releases/latests/download` is not
+  a GitHub path (404); it is now `releases/latest/download`.
+- **github-release installs no longer need the `file` utility** (issue #463):
+  the archetype fetch path and the fzf / lazydocker fetch paths checked the
+  download with `file ... | grep 'gzip compressed'`. `file` is missing on
+  minimal Ubuntu and no module declares it, so every valid tarball was
+  reported as "downloaded file is not gzip" and the install failed. A new
+  `module_is_gzip` helper checks the gzip magic bytes with `od` instead.
+
+- **Flaky integration harness:** parallel bats files raced to create the
+  test user and could fail with `chown: invalid group`. User creation is now
+  serialized with `flock`.
+- **`fish` module never configured the Tide prompt.** The legacy
+  `setup_shell.sh` ran `tide configure --auto`; the module rewrite kept only
+  the plugin install, so a fresh machine got Tide's bare defaults. `install`
+  now runs the same configure step after the plugins (skipped with a warning
+  when Tide is missing, never fatal); `upgrade` leaves an existing prompt
+  alone. A clean container now matches the earlier machine's `tide_*`
+  variables except two Tide-version differences (`bun` icon glyph, `pwd`
+  markers). (#455)
+- **`fish` module failed to install `patrickf1/fzf.fish` on a fresh machine.**
+  The shipped `module/config/fish/conf.d/fzf.fish` is a copy of the plugin's own
+  file, so fisher refused with "please remove or move conflicting files first"
+  and only 8 of 9 plugins were installed. The copy is removed; the plugin
+  provides the file itself.
+
+- **Comment lines in `sshconfig` buffers drifted inward in the Neovim overlay.**
+  The bundled indent script (and treesitter's `indentexpr`, applied later)
+  gave a `#` line the indent of the line above it. The overlay now keeps `#`
+  and `Host` / `Match` lines at column 0 and indents options one level
+  (`event.lua`).
+- **`gc` / `gb` did nothing or commented a single line in the Neovim overlay.**
+  Two causes: upstream binds the Comment.nvim `<Plug>` targets with
+  `:with_noremap()`, which cannot resolve `<Plug>`, and it loads Comment.nvim on
+  `CursorHold`, which does not fire during a visual selection or right after
+  startup. The overlay re-declares the four mappings without `noremap`
+  (`keymap/editor.lua`) and loads the plugin on `BufReadPost` / `BufNewFile`
+  (`plugins/editor.lua`). A third cause: for filetypes without a treesitter
+  parser (`sshconfig`, `conf`) Comment.nvim's fallback raised an error shown as
+  `[Comment.nvim] nil`; `configs/comment.lua` makes the pre-hook fall back to
+  the buffer's `commentstring`.
+- **`fish` module nested its config as `~/.config/fish/fish/` when
+  `~/.config/fish` already existed.** `cp -r <src> <existing-dir>` copies the
+  source into the directory, so `config.fish` was never loaded. `install` now
+  merges the contents (`cp -a <src>/. <dir>/`) and keeps unrelated files such
+  as other tools' `conf.d` snippets.
+
+- **`neovim` module laid the nvimdots config out wrongly.** `install` copied
+  `module/config/neovim` verbatim into `~/.config/nvim`, which left no
+  `init.lua`. It now clones upstream nvimdots at a pinned commit
+  (`NVIMDOTS_REF`) and overlays `module/config/neovim/nvimdots_config` into
+  `lua/user/`.
 
 - **`claude-ls` / `claude-rm` miss sessions with underscore paths or a late
   rename** (`module/config/fish/`, refs #419). `claude-ls` now derives the
@@ -35,6 +122,14 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 - Restore Windows checkout by removing the empty tracked `Cleanup).` artifact
   and escaping lifecycle-reference quotes in both merge reminders so they no
   longer create a stray file (refs #409).
+- **keychain loads keys from `~/.ssh/config.d/*.conf`** (issue #465): the
+  fish, zsh and bash keychain snippets read `IdentityFile` lines from
+  `~/.ssh/config` only, but the ssh-config layout keeps host entries in
+  `config.d` drop-ins behind `Include config.d/*.conf`, so no key was loaded
+  and no agent started. They now read both. The fish snippet also forces
+  `SHELL=fish` for `keychain --eval`, like the zsh one forces `/bin/zsh`; with
+  `SHELL=/bin/bash` fish got Bourne syntax and failed with
+  `Unsupported use of '='`.
 
 ### Deprecated
 
@@ -51,6 +146,15 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Removed
 
+- **AI, language-server and debugger tooling dropped from the Neovim overlay.**
+  The overlay now ships a slim profile: LSP is documentation-only (`marksman`),
+  the only formatter is `prettier`, no debug adapters, and AI features are off
+  (`use_chat`, `use_copilot` false; `edit_prediction_source = "none"` so Minuet
+  stays unloaded). The `github/copilot.vim` and `wakatime/vim-wakatime` plugin
+  additions, the `checkmake` null-ls override, and the `python3-pynvim`
+  provisioning step of the `neovim` module are removed. On WSL the overlay pins
+  the clipboard provider to `xclip` to avoid `win32yank.exe` E475 errors.
+
 - **Unused `vim-tmux-navigator` plugin and tmux keymap code dropped from the
   Neovim overlay** (`module/config/neovim/nvimdots_config/`, refs #425).
   `plugins/tool.lua` no longer declares `christoomey/vim-tmux-navigator` (it
@@ -58,6 +162,14 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   `TmuxNavigate*` bindings in `keymap/tool.lua` are gone, and the dead
   `keymap/vim-tmux-navigator.lua` file (never required from
   `keymap/init.lua`) is deleted. No behaviour change for non-tmux sessions.
+
+- **Code-language tree-sitter parsers dropped from the Neovim overlay**
+  (`settings.lua`, refs #459). `treesitter_deps` is now documentation and
+  config languages only: `dockerfile`, `html` (render-markdown's HTML tags),
+  `json`, `markdown`, `markdown_inline`, `ssh_config`, `toml`, `vimdoc` and
+  `yaml`. `bash`, `c`, `cpp`, `css`, `lua`, `make` and `python` are no
+  longer built on first launch. Parsers bundled in Neovim itself are
+  unaffected.
 
 ### Added
 
@@ -400,6 +512,25 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   refs #436). The template sets `cleanupPeriodDays: 36500`, so Claude Code no
   longer deletes transcripts after the default 30 days. Codex and agy do not
   expire sessions, so they need no equivalent setting.
+- **`fish` config no longer prints the welcome greeting** on new interactive
+  shells (`set -g fish_greeting`).
+- **`ssh-config` and `custom-hosts-sync` split managed vs personal config into
+  numbered drop-in files** (`module/ssh-config.module.sh`,
+  `module/custom-hosts-sync.module.sh`, refs #439).
+  - SSH: the `~/.ssh/config` stub now carries `Include config.d/*.conf`;
+    `install` / `upgrade` create `~/.ssh/config.d/` (mode 700) for per-site
+    `<NN>-<name>.conf` fragments and deploy a generic `check_net` helper
+    (`ssid` / `vpn` / `addr`) for `Match ... exec` network-aware entries,
+    symlinked into `~/.local/bin`. An existing `~/.ssh/config` is still never
+    edited (#278); a warning is logged when it has no `Include`. `remove` /
+    `purge` keep the user's fragments and keys.
+  - hosts: `sync-custom-hosts` now merges `~/.config/hosts/hosts.d/*.hosts` in
+    lexical order into the managed `/etc/hosts` block (the `.path` unit watches
+    the directory); removing the last fragment removes the block. The old
+    `hosts-custom/hosts.custom` marker is still recognised, and `install`
+    migrates an existing master list into `hosts.d/02-core.hosts` by copy.
+    **Breaking for existing installs**: run `upgrade` to redeploy the script and
+    unit; `purge` now also removes `~/.config/hosts`.
 
 - **Compact ccstatusline layout** (`module/config/claude/ccstatusline.settings.json`,
   refs #416). Row 1 is now `model (effort) | Ctx <pct> | Usage: 7d <pct> ↻

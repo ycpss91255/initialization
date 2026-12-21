@@ -1,5 +1,8 @@
 status is-interactive; or exit
 
+# No "Welcome to fish" greeting on new shells
+set -g fish_greeting
+
 function _wsl_func --description 'WSL use function'
     # WSL
     # if ! pgrep -x "sshd" >/dev/null

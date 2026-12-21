@@ -186,7 +186,7 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   `~/.gemini/antigravity-cli/` and merges `"statusLine": {"type": "command",
   ...}` into its `settings.json` with jq (other keys preserved; invalid JSON is
   left untouched). The renderer reads agy's stdin payload and prints the same
-  two-row layout as the shipped ccstatusline config. `remove` only drops the
+  two-row layout as the shipped ccstatusline config (Windows paths are shortened too). `remove` only drops the
   `statusLine` key when it still points at the managed script.
 
 - **`docker-rootless` module - rootless Docker for a dedicated non-root

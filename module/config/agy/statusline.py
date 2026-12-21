@@ -39,12 +39,14 @@ def dur(sec):
 
 def short_path(cwd):
     home = os.path.expanduser("~")
+    if os.sep == "\\":  # Windows: C:\Users\me\x -> C:/Users/me/x
+        home, cwd = home.replace("\\", "/"), cwd.replace("\\", "/")
     if cwd == home or cwd.startswith(home + "/"):
         cwd = "~" + cwd[len(home):]
     parts = cwd.split("/")
     # fish-style: abbreviate every directory except the last to one char.
     return "/".join(
-        p[:1] if i < len(parts) - 1 and p not in ("", "~") else p
+        p[:1] if i < len(parts) - 1 and p not in ("", "~") and p[1:] != ":" else p
         for i, p in enumerate(parts)
     )
 

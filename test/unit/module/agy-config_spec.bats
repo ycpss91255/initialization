@@ -271,6 +271,24 @@ EOF
     [[ "${lines[1]}" == *"| ⎇ main | (+1,-0)" ]]
 }
 
+@test "statusline.py shortens Windows paths only when the separator is a backslash" {
+    run python3 -I - "${MODULE_DIR}/config/agy/statusline.py" <<'EOF'
+import os, runpy, sys
+short_path = runpy.run_path(sys.argv[1])["short_path"]
+os.path.expanduser = lambda _: "C:\\Users\\me"
+print(short_path("C:\\Users\\me\\work\\proj"))
+os.sep = "\\"
+print(short_path("C:\\Users\\me\\work\\proj"))
+print(short_path("C:\\Users\\me"))
+print(short_path("D:\\data\\proj"))
+EOF
+    assert_success
+    [[ "${lines[0]}" == 'C:\Users\me\work\proj' ]]
+    [[ "${lines[1]}" == "~/w/proj" ]]
+    [[ "${lines[2]}" == "~" ]]
+    [[ "${lines[3]}" == "D:/d/proj" ]]
+}
+
 @test "statusline.py degrades gracefully on empty or invalid input" {
     run _render <<<'not json'
     assert_success

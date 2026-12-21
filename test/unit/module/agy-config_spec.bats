@@ -278,13 +278,13 @@ short_path = runpy.run_path(sys.argv[1])["short_path"]
 os.path.expanduser = lambda _: "C:\\Users\\me"
 print(short_path("C:\\Users\\me\\work\\proj"))
 os.sep = "\\"
-print(short_path("C:\\Users\\me\\work\\proj"))
+print("path=" + short_path("C:\\Users\\me\\work\\proj"))
 print(short_path("C:\\Users\\me"))
 print(short_path("D:\\data\\proj"))
 EOF
     assert_success
     [[ "${lines[0]}" == 'C:\Users\me\work\proj' ]]
-    [[ "${lines[1]}" == "~/w/proj" ]]
+    [[ "${lines[1]}" == "path=~/w/proj" ]]
     [[ "${lines[2]}" == "~" ]]
     [[ "${lines[3]}" == "D:/d/proj" ]]
 }

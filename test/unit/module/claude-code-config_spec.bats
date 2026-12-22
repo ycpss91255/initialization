@@ -265,7 +265,7 @@ _fake_claude_on_path() {
     [[ -f "${_xdg}" ]]
     [[ "$(stat -c '%a' "${_xdg}")" == "644" ]]
     # Byte-fidelity: the XDG drop equals the shipped template (no home paths).
-    run jq -e '.version == 3' "${_xdg}"
+    run jq -e '.version == 4' "${_xdg}"
     assert_success
 }
 
@@ -402,8 +402,10 @@ _ccs_json="${MODULE_DIR}/config/claude/ccstatusline.settings.json"
     assert_success
 }
 
-@test "ccstatusline.settings.json declares version 3" {
-    run jq -e '.version == 3' "${_ccs_json}"
+@test "ccstatusline.settings.json declares version 4 and the v4 git-widget hide key" {
+    run jq -e '.version == 4' "${_ccs_json}"
+    assert_success
+    run jq -e '[.lines[][] | select(.type == "git-branch" or .type == "git-changes") | .metadata.hide == "no-git"] | all' "${_ccs_json}"
     assert_success
 }
 

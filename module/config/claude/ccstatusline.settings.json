@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "lines": [
     [
       { "id": "3",  "type": "model",                "color": "cyan",       "rawValue": true },
@@ -18,9 +18,9 @@
     [
       { "id": "1",  "type": "current-working-dir", "color": "blue",       "metadata": { "fishStyle": "true" } },
       { "id": "2",  "type": "separator" },
-      { "id": "10", "type": "git-branch",           "color": "magenta",    "metadata": { "hideNoGit": "true" } },
+      { "id": "10", "type": "git-branch",           "color": "magenta",    "metadata": { "hide": "no-git" } },
       { "id": "11", "type": "separator" },
-      { "id": "12", "type": "git-changes",          "color": "yellow",     "metadata": { "hideNoGit": "true" } }
+      { "id": "12", "type": "git-changes",          "color": "yellow",     "metadata": { "hide": "no-git" } }
     ]
   ],
   "flexMode": "full",

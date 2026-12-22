@@ -50,6 +50,9 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Changed
 
+- **ccstatusline layout moved to the v4 settings schema** (`"version": 4`, git
+  widgets use `"hide": "no-git"` instead of `"hideNoGit"`), the format
+  ccstatusline 2.2.x migrates to on first run.
 - **Nerd Fonts v3.4.0 → v3.5.1.** `module/font.module.sh` pins v3.5.1, and the
   Windows download links in `README.adoc` point at v3.5.1. Fonts older than
   v3.2 lack the memory icon (U+EFC5) used by the tmux / herdr status segments.

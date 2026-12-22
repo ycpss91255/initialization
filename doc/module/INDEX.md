@@ -3,7 +3,7 @@
 
 # Module Index
 
-96 modules. Columns come from each module's metadata block
+97 modules. Columns come from each module's metadata block
 (`NAME` / `CATEGORY` / `TAGS` / `DESCRIPTION[en]`, doc/module-spec.md §3).
 Per-module pages will land in a later milestone; until then each name links
 to the module source.
@@ -16,6 +16,7 @@ to the module source.
 | [anydesk](../../module/anydesk.module.sh) | optional | remote | AnyDesk — remote desktop client (upstream apt repository) |
 | [apt-file](../../module/apt-file.module.sh) | optional | cli apt | apt-file — search which apt package provides a given file |
 | [asciidoctor](../../module/asciidoctor.module.sh) | optional | cli documentation | asciidoctor — AsciiDoc text processor (docs to HTML/DocBook/manpage) |
+| [atuin](../../module/atuin.module.sh) | optional | shell history | atuin — shell history in SQLite shared by every shell; Up / Ctrl+R search this directory, Alt+R all (fish) |
 | [batcat](../../module/batcat.module.sh) | optional | cli-essentials | bat — cat clone with syntax highlighting (Ubuntu binary: batcat) |
 | [bmon](../../module/bmon.module.sh) | optional | monitoring | bmon — bandwidth monitor (real-time per-interface traffic, apt bmon package) |
 | [bpytop](../../module/bpytop.module.sh) | optional | monitoring cli | bpytop — terminal resource monitor (CPU / memory / disk / network / processes), pipx-managed |

@@ -22,6 +22,22 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Added
 
+- **`atuin` module (shell history in SQLite, issue #481).** Installs the apt
+  `atuin` package (Ubuntu 26.04 only: 22.04 / 24.04 ship no package) and
+  deploys `module/config/atuin/config.toml` to `~/.config/atuin/config.toml`
+  (local only: `auto_sync = false`, `update_check = false`, empty
+  `sync_address`; Up and Ctrl+R both filter to the current directory) and
+  `module/config/atuin/zz-atuin.fish` to `~/.config/fish/conf.d/`. The fish
+  snippet runs `atuin init fish --disable-up-arrow --disable-ctrl-r` and binds
+  the keys itself with fish 4 syntax, because atuin 18.8 emits `bind -k`,
+  which fish 4 rejects: Up and Ctrl+R search commands run in this directory,
+  Alt+R searches all history, and Ctrl+R inside the search cycles the filter.
+  The `zz-` prefix makes it load after fzf.fish so atuin owns Ctrl+R. It is
+  interactive-only and guarded by `command -q atuin`, so `remove` (which keeps
+  the config) falls back to plain fish history; `purge` deletes the config
+  and the snippet but never the history database in `~/.local/share/atuin`.
+  Run `atuin import fish` once after install to bring in the old fish
+  history (imported entries carry no directory, so only Alt+R shows them).
 - **`zsh` module (opt-in, installed alongside fish) and `starship` module.**
   `zsh` installs zsh + `zsh-autosuggestions` + `zsh-syntax-highlighting` (apt)
   and clones `zsh-completions`, drops `module/config/zsh` into `~/.config/zsh`

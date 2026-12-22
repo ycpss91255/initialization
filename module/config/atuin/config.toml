@@ -1,0 +1,10 @@
+# atuin config deployed by module/atuin.module.sh (initialization#481).
+# Local only: no sync, no update check.
+auto_sync = false
+update_check = false
+sync_address = ""
+# Up arrow and Ctrl+R: commands run in this directory. Alt+R: everything. Ctrl+R inside the search cycles the filter.
+filter_mode_shell_up_key_binding = "directory"
+filter_mode = "directory"
+style = "compact"
+inline_height = 20

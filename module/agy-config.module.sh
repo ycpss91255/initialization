@@ -10,9 +10,17 @@
 # Claude Code does; ccstatusline only understands Claude's payload, hence the
 # small dedicated renderer that prints the same two-row layout.
 #
+# It also merges "showFeedbackSurvey": false (#485; documented at
+# https://antigravity.google/docs/cli-settings) so agy never prompts for the
+# feedback survey. agy's real telemetry switch ("Enable Telemetry") is an
+# account-level setting changed through `/config` inside agy, not a
+# settings.json key, so it is not automated here: POST_INSTALL_MESSAGE
+# reminds the user to turn it off by hand. remove / purge drop the key only
+# while it is still false (a user who turned the survey back on keeps true).
+#
 # Why custom (Archetype D) and not a config drop: settings.json also holds
-# agy-managed keys (e.g. trustedWorkspaces), so only the statusLine key is
-# merged (via jq) and every other key is preserved.
+# agy-managed keys (e.g. trustedWorkspaces), so only the statusLine and
+# showFeedbackSurvey keys are merged (via jq) and every other key is preserved.
 #
 # Standalone usage:
 #   bash module/agy-config.module.sh install [--dry-run]
@@ -49,12 +57,12 @@ CATEGORY="optional"
 TAGS=("agent" "config" "dotfile")
 HOMEPAGE="https://antigravity.google"
 declare -gA DESCRIPTION=(
-    [en]="Antigravity CLI (agy) statusline (~/.gemini/antigravity-cli: statusline.py + settings.json)"
-    [zh-TW]="Antigravity CLI(agy)statusline(~/.gemini/antigravity-cli:statusline.py + settings.json)"
+    [en]="Antigravity CLI (agy) statusline + feedback survey off (~/.gemini/antigravity-cli: statusline.py + settings.json)"
+    [zh-TW]="Antigravity CLI(agy)statusline + 關閉回饋問卷(~/.gemini/antigravity-cli:statusline.py + settings.json)"
 )
 declare -gA POST_INSTALL_MESSAGE=(
-    [en]="Start a new agy session to see the statusline."
-    [zh-TW]="開新的 agy session 即可看到 statusline。"
+    [en]="Start a new agy session to see the statusline. Telemetry is an account setting: run /config inside agy and turn off Enable Telemetry."
+    [zh-TW]="開新的 agy session 即可看到 statusline。Telemetry 是帳號層級設定:請在 agy 內執行 /config 關閉 Enable Telemetry。"
 )
 declare -gA WARN_MESSAGE=()
 SUPPORTED_UBUNTU=("22.04" "24.04" "26.04")
@@ -95,33 +103,38 @@ is_installed() {
     _agy_settings_points_here
 }
 
-# Outdated = installed but the renderer drifted from the template.
+# Outdated = installed but the renderer drifted from the template, or the
+# feedback survey is not switched off (e.g. installed before #485).
 is_outdated() {
     is_installed || return 1
-    ! cmp -s "${AGY_CONFIG_TEMPLATE}" "${AGY_STATUSLINE_DEST}"
+    cmp -s "${AGY_CONFIG_TEMPLATE}" "${AGY_STATUSLINE_DEST}" || return 0
+    ! _agy_survey_off
 }
 
 install() {
     module_dryrun_guard install \
-        "drop ${AGY_STATUSLINE_DEST} + merge statusLine into ${AGY_SETTINGS}" \
+        "drop ${AGY_STATUSLINE_DEST} + merge statusLine, showFeedbackSurvey=false into ${AGY_SETTINGS}" \
         && return 0
     _agy_config_apply
 }
 
 upgrade() {
     module_dryrun_guard upgrade \
-        "drop ${AGY_STATUSLINE_DEST} + merge statusLine into ${AGY_SETTINGS}" \
+        "drop ${AGY_STATUSLINE_DEST} + merge statusLine, showFeedbackSurvey=false into ${AGY_SETTINGS}" \
         && return 0
     _agy_config_apply
 }
 
 remove() {
     module_dryrun_guard remove \
-        "rm ${AGY_STATUSLINE_DEST} + drop statusLine from ${AGY_SETTINGS}" \
+        "rm ${AGY_STATUSLINE_DEST} + drop statusLine, showFeedbackSurvey from ${AGY_SETTINGS}" \
         && return 0
     # Only drop the key when it is ours: a user-set custom command stays.
     if _agy_settings_points_here; then
         _agy_settings_write 'del(.statusLine)' || return 1
+    fi
+    if _agy_survey_off; then
+        _agy_settings_write 'del(.showFeedbackSurvey)' || return 1
     fi
     rm -f "${AGY_STATUSLINE_DEST}"
 }
@@ -129,7 +142,7 @@ remove() {
 purge() {
     # No payload beyond the managed files: purge == remove.
     module_dryrun_guard purge \
-        "rm ${AGY_STATUSLINE_DEST} + drop statusLine from ${AGY_SETTINGS}" \
+        "rm ${AGY_STATUSLINE_DEST} + drop statusLine, showFeedbackSurvey from ${AGY_SETTINGS}" \
         && return 0
     remove
 }
@@ -151,7 +164,10 @@ doctor() {
         log_warn "[${NAME}] doctor: ${AGY_STATUSLINE_DEST} failed on an empty payload"
         return 1
     fi
-    is_outdated && log_warn "[${NAME}] doctor: ${AGY_STATUSLINE_DEST} differs from the shipped template"
+    cmp -s "${AGY_CONFIG_TEMPLATE}" "${AGY_STATUSLINE_DEST}" \
+        || log_warn "[${NAME}] doctor: ${AGY_STATUSLINE_DEST} differs from the shipped template"
+    _agy_survey_off \
+        || log_warn "[${NAME}] doctor: showFeedbackSurvey is not false in ${AGY_SETTINGS} (run upgrade)"
     command -v agy >/dev/null 2>&1 \
         || log_warn "[${NAME}] doctor: agy not found on PATH"
     module_sidecar_get_version "${NAME}" >/dev/null 2>&1 \
@@ -166,6 +182,11 @@ _agy_settings_points_here() {
     jq -e --arg cmd "${AGY_STATUSLINE_DEST}" \
         '.statusLine.type == "command" and .statusLine.command == $cmd' \
         "${AGY_SETTINGS}" >/dev/null 2>&1
+}
+
+_agy_survey_off() {
+    [[ -f "${AGY_SETTINGS}" ]] || return 1
+    jq -e '.showFeedbackSurvey == false' "${AGY_SETTINGS}" >/dev/null 2>&1
 }
 
 # Apply a jq filter to settings.json through a temp file, so invalid JSON or a
@@ -192,8 +213,9 @@ _agy_config_apply() {
     fi
     mkdir -p "${AGY_CONFIG_DIR}" || return 1
     command install -m 755 "${AGY_CONFIG_TEMPLATE}" "${AGY_STATUSLINE_DEST}" || return 1
-    _agy_settings_write ".statusLine = {\"type\": \"command\", \"command\": \$cmd}" || return 1
-    log_info "[${NAME}] statusline -> ${AGY_STATUSLINE_DEST}, wired in ${AGY_SETTINGS}"
+    _agy_settings_write ".statusLine = {\"type\": \"command\", \"command\": \$cmd} | .showFeedbackSurvey = false" \
+        || return 1
+    log_info "[${NAME}] statusline -> ${AGY_STATUSLINE_DEST}, wired in ${AGY_SETTINGS} (feedback survey off)"
 }
 
 # ── Standalone footer ───────────────────────────────────────────────────────

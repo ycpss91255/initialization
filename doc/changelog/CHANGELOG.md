@@ -22,6 +22,13 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Added
 
+- **`agy-config` turns off the feedback survey (issue #485).** The module
+  also merges `"showFeedbackSurvey": false` into
+  `~/.gemini/antigravity-cli/settings.json`; an older install without it is
+  reported outdated, so `upgrade` adds it, and `remove` drops it only while
+  it is still `false`. agy's telemetry switch is account-level, not a
+  settings key, so the post-install message (en + zh-TW) says to turn off
+  Enable Telemetry via `/config` inside agy.
 - **`codex-config` turns off analytics and `/feedback` uploads (issue
   #484).** Besides the `[tui] status_line`, the module now upserts
   `[analytics] enabled = false` (no anonymous usage / health data to OpenAI,

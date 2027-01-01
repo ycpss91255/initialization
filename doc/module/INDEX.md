@@ -11,7 +11,7 @@ to the module source.
 | Module | Category | Tags | Description |
 |---|---|---|---|
 | [ag](../../module/ag.module.sh) | optional | cli search | ag — the_silver_searcher: fast recursive code/text search (grep alternative) |
-| [agy-config](../../module/agy-config.module.sh) | optional | agent config dotfile | Antigravity CLI (agy) statusline (~/.gemini/antigravity-cli: statusline.py + settings.json) |
+| [agy-config](../../module/agy-config.module.sh) | optional | agent config dotfile | Antigravity CLI (agy) statusline + feedback survey off (~/.gemini/antigravity-cli: statusline.py + settings.json) |
 | [ansifilter](../../module/ansifilter.module.sh) | optional | cli text | ansifilter — strip or convert ANSI terminal escape codes to text/markup |
 | [anydesk](../../module/anydesk.module.sh) | optional | remote | AnyDesk — remote desktop client (upstream apt repository) |
 | [apt-file](../../module/apt-file.module.sh) | optional | cli apt | apt-file — search which apt package provides a given file |

@@ -2,7 +2,8 @@
 # test/unit/module/agy-config_spec.bats — module/agy-config.module.sh
 #
 # smoke / metadata / lifecycle dry-run / module-specific: the renderer drop,
-# the jq merge of statusLine into settings.json (other keys preserved,
+# the jq merge of statusLine (and showFeedbackSurvey=false, #485) into
+# settings.json (other keys preserved,
 # invalid JSON left untouched), remove semantics, and the statusline.py
 # renderer output (#436).
 
@@ -179,6 +180,54 @@ EOF
     run doctor
     assert_success
     assert_output --partial "differs from the shipped template"
+}
+
+# ── Feedback survey (#485) ───────────────────────────────────────────────────
+
+@test "install sets showFeedbackSurvey to false and keeps other keys" {
+    _write_settings <<'EOF'
+{"trustedWorkspaces": ["/w"], "showFeedbackSurvey": true}
+EOF
+    _load_module
+    run install
+    assert_success
+    [[ "$(jq -r '.showFeedbackSurvey' "$(_settings)")" == "false" ]]
+    [[ "$(jq -r '.trustedWorkspaces[0]' "$(_settings)")" == "/w" ]]
+    run ! is_outdated
+    verify
+}
+
+@test "an install without showFeedbackSurvey (pre-#485) is outdated until upgrade" {
+    _load_module
+    install
+    jq 'del(.showFeedbackSurvey)' "$(_settings)" > "$(_settings).tmp"
+    mv "$(_settings).tmp" "$(_settings)"
+    is_outdated
+    run doctor
+    assert_success
+    assert_output --partial "showFeedbackSurvey is not false"
+    upgrade
+    run ! is_outdated
+}
+
+@test "remove drops showFeedbackSurvey only while it is false" {
+    _load_module
+    install
+    run remove
+    assert_success
+    [[ "$(jq -r 'has("showFeedbackSurvey")' "$(_settings)")" == "false" ]]
+    install
+    jq '.showFeedbackSurvey = true' "$(_settings)" > "$(_settings).tmp"
+    mv "$(_settings).tmp" "$(_settings)"
+    run remove
+    assert_success
+    [[ "$(jq -r '.showFeedbackSurvey' "$(_settings)")" == "true" ]]
+}
+
+@test "post-install message points at /config for account-level telemetry" {
+    _load_module
+    [[ "${POST_INSTALL_MESSAGE[en]}" == *"/config"*"Enable Telemetry"* ]]
+    [[ "${POST_INSTALL_MESSAGE[zh-TW]}" == *"/config"*"Enable Telemetry"* ]]
 }
 
 # ── Remove / purge ───────────────────────────────────────────────────────────

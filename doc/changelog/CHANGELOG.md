@@ -22,6 +22,13 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Added
 
+- **`agy-config` turns off the feedback survey (issue #485).** The module
+  also merges `"showFeedbackSurvey": false` into
+  `~/.gemini/antigravity-cli/settings.json`; an older install without it is
+  reported outdated, so `upgrade` adds it, and `remove` drops it only while
+  it is still `false`. agy's telemetry switch is account-level, not a
+  settings key, so the post-install message (en + zh-TW) says to turn off
+  Enable Telemetry via `/config` inside agy.
 - **`atuin` module (shell history in SQLite, issue #481).** Installs the apt
   `atuin` package (Ubuntu 26.04 only: 22.04 / 24.04 ship no package) and
   deploys `module/config/atuin/config.toml` to `~/.config/atuin/config.toml`

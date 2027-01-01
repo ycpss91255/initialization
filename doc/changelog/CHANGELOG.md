@@ -29,6 +29,23 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
   it is still `false`. agy's telemetry switch is account-level, not a
   settings key, so the post-install message (en + zh-TW) says to turn off
   Enable Telemetry via `/config` inside agy.
+- **`codex-config` turns off analytics and `/feedback` uploads (issue
+  #484).** Besides the `[tui] status_line`, the module now upserts
+  `[analytics] enabled = false` (no anonymous usage / health data to OpenAI,
+  Statsig metrics included) and `[feedback] enabled = false` (blocks
+  `/feedback` uploads, which can attach logs and session rollouts) into
+  `~/.codex/config.toml`, preserving every other key, section and comment.
+  An older install without them is reported outdated, so `upgrade` adds
+  them, and `doctor` warns. `remove` / `purge` drop only an
+  `enabled = false` line in those two tables (a user-set `enabled = true`
+  stays) plus a table left empty.
+- **Claude Code telemetry, error reports and `/feedback` off (issue
+  #483).** The shipped `~/.claude/settings.json` template `env` adds
+  `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING` and
+  `DISABLE_FEEDBACK_COMMAND` (`/feedback` would upload the conversation)
+  next to `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`.
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is deliberately not set because
+  it also disables auto-updates and release notes.
 - **`atuin` module (shell history in SQLite, issue #481).** Installs the apt
   `atuin` package (Ubuntu 26.04 only: 22.04 / 24.04 ship no package) and
   deploys `module/config/atuin/config.toml` to `~/.config/atuin/config.toml`

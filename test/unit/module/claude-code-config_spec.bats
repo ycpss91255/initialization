@@ -341,6 +341,19 @@ TMUX
     assert_failure
 }
 
+@test "repo template settings.json disables telemetry, error reports and /feedback (#483)" {
+    local _tpl="${MODULE_DIR}/config/claude/settings.json"
+    local _key
+    for _key in CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY DISABLE_TELEMETRY \
+                DISABLE_ERROR_REPORTING DISABLE_FEEDBACK_COMMAND; do
+        run jq -e --arg k "${_key}" '.env[$k] == "1"' "${_tpl}"
+        assert_success
+    done
+    # NONESSENTIAL_TRAFFIC would also kill auto-updates and release notes.
+    run jq -e '.env | has("CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC")' "${_tpl}"
+    assert_failure
+}
+
 # ── Config-content fidelity to the #231 final consolidated files ─────────────
 # Per the qmk/codex/yazi precedent: assert on the shipped template content, not
 # on runtime behavior. These lock the maintainer-verified regex/values so a

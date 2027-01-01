@@ -22,6 +22,16 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Added
 
+- **`fish` prunes leaked Tide prompt variables (issue #490).** Tide keeps
+  one universal variable `_tide_prompt_<pid>` per interactive shell and
+  erases it only on a clean exit, so killed shells (agent panes, closed
+  herdr panes, WSL shutdown) leak it. Thousands of them bloated
+  `fish_variables` to 3 MB, which every prompt and `set -U` rewrites
+  (prompt ~200 ms, fish startup ~1.3 s). The new
+  `conf.d/tide_prune.fish` erases, once per interactive shell start, the
+  entries whose `/proc/<pid>` is gone. Tide itself stays installed.
+  `install` deploys it with the rest of `~/.config/fish`; `remove` keeps
+  it and `purge` drops it with that directory.
 - **`agy-config` turns off the feedback survey (issue #485).** The module
   also merges `"showFeedbackSurvey": false` into
   `~/.gemini/antigravity-cli/settings.json`; an older install without it is

@@ -79,6 +79,11 @@ is_recommended() {
 }
 
 # ── Private helpers ─────────────────────────────────────────────────────────
+# Drops module/config/fish/ (config.fish, conf.d/, functions/, completions/)
+# into ~/.config/fish. conf.d/tide_prune.fish erases the _tide_prompt_<pid>
+# universal variables Tide leaks for killed shells (issue #490); it prunes
+# only those variables and leaves Tide itself installed. Like every shipped
+# file it stays on remove and goes with ~/.config/fish (CONFIG_PATHS) on purge.
 _install_fish_config() {
     local _src="${MODULE_DIR:-${BASH_SOURCE[0]%/*}}/config/fish"
     [[ -d "${_src}" ]] || { log_warn "[${NAME}] fish config dir missing: ${_src}"; return 0; }

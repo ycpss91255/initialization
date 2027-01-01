@@ -243,6 +243,68 @@ _mock_fisher_and_chsh() {
     [[ "${status}" -eq 0 ]]
 }
 
+# ── Issue #490: prune leaked Tide _tide_prompt_<pid> universal variables ─────
+# Tide keeps one universal variable per shell and erases it only on a clean
+# exit; killed shells leak theirs and bloat fish_variables, which every prompt
+# rewrites. The snippet erases the entries whose /proc/<pid> is gone.
+
+@test "fish ships the tide_prune conf.d snippet (#490)" {
+    [[ -f "${MODULE_DIR}/config/fish/conf.d/tide_prune.fish" ]]
+}
+
+@test "tide_prune only runs in interactive shells and keys on /proc (#490)" {
+    local _f="${MODULE_DIR}/config/fish/conf.d/tide_prune.fish"
+    grep -Fq 'status is-interactive' "${_f}"
+    grep -Fq '_tide_prompt_' "${_f}"
+    grep -Fq '/proc/' "${_f}"
+}
+
+@test "tide_prune does not remove tide itself from fish_plugins (#490)" {
+    grep -Fqi 'ilancosman/tide@v6' "${MODULE_DIR}/config/fish/fish_plugins"
+}
+
+@test "install deploys tide_prune.fish into ~/.config/fish/conf.d (#490)" {
+    _scratch_home
+    _load_module
+    _mock_apt_defaults
+    _mock_fisher_and_chsh
+    run install
+    assert_success
+    cmp -s "${MODULE_DIR}/config/fish/conf.d/tide_prune.fish" \
+        "${HOME}/.config/fish/conf.d/tide_prune.fish"
+}
+
+# Real fish against a scratch config dir (no --no-config: fish 4 keeps
+# universal variables in memory only under --no-config).
+_tide_prune_fish() {
+    HOME="${INIT_UBUNTU_TEST_SCRATCH}/tp-home" \
+        XDG_CONFIG_HOME="${INIT_UBUNTU_TEST_SCRATCH}/tp-home/.config" \
+        XDG_DATA_HOME="${INIT_UBUNTU_TEST_SCRATCH}/tp-home/.local/share" \
+        fish "$@" </dev/null
+}
+
+@test "tide_prune erases stale pids and keeps live pids + other vars (#490)" {
+    command -v fish >/dev/null 2>&1 || skip "fish not installed"
+    mkdir -p "${INIT_UBUNTU_TEST_SCRATCH}/tp-home/.config/fish"
+    # 999999999 exceeds the kernel pid_max ceiling, so it never exists; pid 1 always does.
+    _tide_prune_fish -c 'set -U _tide_prompt_999999999 stale; set -U _tide_prompt_1 live; set -U keep_me x'
+    _tide_prune_fish -i -c "source '${MODULE_DIR}/config/fish/conf.d/tide_prune.fish'" >/dev/null 2>&1 || true
+    run _tide_prune_fish -c 'set -U --names'
+    assert_success
+    refute_line '_tide_prompt_999999999'
+    assert_line '_tide_prompt_1'
+    assert_line 'keep_me'
+}
+
+@test "tide_prune leaves variables alone in non-interactive shells (#490)" {
+    command -v fish >/dev/null 2>&1 || skip "fish not installed"
+    mkdir -p "${INIT_UBUNTU_TEST_SCRATCH}/tp-home/.config/fish"
+    _tide_prune_fish -c 'set -U _tide_prompt_999999999 stale'
+    _tide_prune_fish -c "source '${MODULE_DIR}/config/fish/conf.d/tide_prune.fish'"
+    run _tide_prune_fish -c 'set -U --names'
+    assert_line '_tide_prompt_999999999'
+}
+
 # ── Metadata sanity ──────────────────────────────────────────────────────────
 
 @test "fish module declares NAME=fish" {

@@ -7,4 +7,9 @@ editor["numToStr/Comment.nvim"] = {
 	event = { "BufReadPost", "BufNewFile" },
 }
 
+-- WakaTime time tracking (also the trigger for AI activity sync on edits).
+editor["wakatime/vim-wakatime"] = {
+	lazy = false,
+}
+
 return editor

@@ -4,6 +4,8 @@
 # smoke / metadata / lifecycle dry-run / module-specific: the [tui]
 # status_line upsert must preserve every other key, section and comment of
 # ~/.codex/config.toml, be idempotent, and remove only the managed line (#436).
+# The [analytics] / [feedback] `enabled = false` switches (#484) follow the
+# same upsert / drop rules.
 
 load "${BATS_TEST_DIRNAME}/../../helper/common"
 
@@ -235,6 +237,102 @@ EOF
     [[ ! -e "$(_cfg)" ]]
 }
 
+# ── Privacy switches (#484) ──────────────────────────────────────────────────
+
+# Print the line right after the given table header.
+_after() { awk -v h="[$1]" '$0 == h {getline; print; exit}' "$(_cfg)"; }
+
+@test "install disables analytics and feedback in a fresh config" {
+    _load_module
+    run install
+    assert_success
+    [[ "$(_after analytics)" == "enabled = false" ]]
+    [[ "$(_after feedback)" == "enabled = false" ]]
+    [[ "$(grep -c '^\[analytics\]' "$(_cfg)")" -eq 1 ]]
+    [[ "$(grep -c '^\[feedback\]' "$(_cfg)")" -eq 1 ]]
+}
+
+@test "install flips an existing enabled = true and keeps sibling keys" {
+    _write_cfg <<'EOF'
+[analytics]
+enabled = true
+note = "kept"
+
+[feedback]
+# own comment
+enabled = true
+EOF
+    _load_module
+    run install
+    assert_success
+    run ! grep -q 'enabled = true' "$(_cfg)"
+    [[ "$(grep -c '^enabled = false' "$(_cfg)")" -eq 2 ]]
+    grep -qx 'note = "kept"' "$(_cfg)"
+    grep -qx '# own comment' "$(_cfg)"
+    [[ "$(grep -c '^\[analytics\]' "$(_cfg)")" -eq 1 ]]
+}
+
+@test "enabled keys in other tables are untouched" {
+    _write_cfg <<'EOF'
+[features]
+enabled = true
+
+[analytics.extra]
+enabled = true
+EOF
+    _load_module
+    install
+    [[ "$(_after features)" == "enabled = true" ]]
+    [[ "$(_after analytics.extra)" == "enabled = true" ]]
+    [[ "$(_after analytics)" == "enabled = false" ]]
+}
+
+@test "a status_line-only install (pre-#484) is outdated until upgrade" {
+    _load_module
+    _write_cfg <<EOF
+[tui]
+$(_wanted)
+EOF
+    is_installed
+    is_outdated
+    run ! verify
+    run doctor
+    assert_success
+    assert_output --partial "enabled is not false"
+    upgrade
+    run ! is_outdated
+    verify
+}
+
+@test "remove drops only the managed enabled = false and empty tables" {
+    _write_cfg <<'EOF'
+model = "gpt"
+
+[feedback]
+enabled = false
+keep = 1
+EOF
+    _load_module
+    install
+    run remove
+    assert_success
+    run ! grep -q '^\[analytics\]' "$(_cfg)"
+    grep -qx '\[feedback\]' "$(_cfg)"
+    grep -qx 'keep = 1' "$(_cfg)"
+    run ! grep -q '^enabled' "$(_cfg)"
+    grep -qx 'model = "gpt"' "$(_cfg)"
+}
+
+@test "remove keeps a user-set enabled = true" {
+    _load_module
+    install
+    sed -i '/^\[analytics\]/{n;s/false/true/}' "$(_cfg)"
+    run remove
+    assert_success
+    [[ "$(_after analytics)" == "enabled = true" ]]
+    run ! grep -q '^\[feedback\]' "$(_cfg)"
+}
+
 # ── Remove / purge ───────────────────────────────────────────────────────────
 
 @test "remove drops only the status_line line" {
@@ -313,4 +411,5 @@ EOF
     run _standalone_module remove
     assert_success
     run ! grep -q '^status_line' "$(_cfg)"
+    run ! grep -q '^enabled' "$(_cfg)"
 }

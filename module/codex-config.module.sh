@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# module/codex-config.module.sh — Codex CLI statusline setting
+# module/codex-config.module.sh — Codex CLI statusline + privacy settings
 #                                  [archetype: custom]
 #
 # Upserts the `status_line` key under `[tui]` in ~/.codex/config.toml from the
@@ -7,10 +7,21 @@
 # list as its built-in statusline; the items mirror the ccstatusline layout
 # shipped by claude-code-config.
 #
+# It also upserts two privacy switches (#484), per
+# https://learn.chatgpt.com/docs/config-file/config-reference :
+#   [analytics] enabled = false   no anonymous usage / health data to OpenAI
+#                                 (on by default; includes Statsig metrics)
+#   [feedback]  enabled = false   blocks /feedback uploads, which can attach
+#                                 logs and session rollouts
+# remove / purge drop only what install wrote: the status_line line and an
+# `enabled = false` line in those two tables (a user's `enabled = true` is not
+# ours and stays); a table left empty is dropped with it.
+#
 # Why custom (Archetype D) and not a config drop: other tooling edits the same
 # config.toml in place (e.g. the herdr integration sets `[tui] terminal_title`
 # and `[features] hooks`), so a whole-file drop would clobber those keys. This
-# module only ever touches the single `status_line` line; every other key,
+# module only ever touches the `status_line` line and the two `enabled` lines
+# above; every other key,
 # section and comment is preserved byte-for-byte.
 #
 # Standalone usage:
@@ -48,12 +59,12 @@ CATEGORY="optional"
 TAGS=("agent" "config" "dotfile")
 HOMEPAGE="https://github.com/openai/codex"
 declare -gA DESCRIPTION=(
-    [en]="Codex CLI statusline ([tui] status_line in ~/.codex/config.toml)"
-    [zh-TW]="Codex CLI statusline(~/.codex/config.toml 的 [tui] status_line)"
+    [en]="Codex CLI statusline + analytics/feedback off (~/.codex/config.toml)"
+    [zh-TW]="Codex CLI statusline + 關閉 analytics/feedback(~/.codex/config.toml)"
 )
 declare -gA POST_INSTALL_MESSAGE=(
-    [en]="Start a new Codex session to see the statusline."
-    [zh-TW]="開新的 Codex session 即可看到 statusline。"
+    [en]="Start a new Codex session to see the statusline; analytics and /feedback uploads are off."
+    [zh-TW]="開新的 Codex session 即可看到 statusline;analytics 與 /feedback 上傳已關閉。"
 )
 declare -gA WARN_MESSAGE=()
 SUPPORTED_UBUNTU=("22.04" "24.04" "26.04")
@@ -74,6 +85,8 @@ TEST_VERIFY_CMD=""
 
 CODEX_CONFIG_TEMPLATE="${MODULE_DIR:-${BASH_SOURCE[0]%/*}}/config/codex/status_line.toml"
 CODEX_CONFIG_DEST="${CODEX_HOME:-${HOME}/.codex}/config.toml"
+# Tables whose `enabled` key is forced to false (#484).
+CODEX_PRIVACY_SECTIONS=("analytics" "feedback")
 
 # ── Lifecycle ───────────────────────────────────────────────────────────────
 
@@ -91,34 +104,36 @@ is_installed() {
     [[ -n "$(_codex_config_current_line)" ]]
 }
 
-# Outdated = a [tui] status_line exists but differs from the template.
+# Outdated = a [tui] status_line exists but differs from the template, or
+# analytics / feedback are not switched off (e.g. installed before #484).
 is_outdated() {
     is_installed || return 1
-    [[ "$(_codex_config_current_line)" != "$(_codex_config_wanted_line)" ]]
+    [[ "$(_codex_config_current_line)" != "$(_codex_config_wanted_line)" ]] && return 0
+    ! _codex_privacy_applied
 }
 
 install() {
-    module_dryrun_guard install "upsert [tui] status_line in ${CODEX_CONFIG_DEST}" \
+    module_dryrun_guard install "upsert [tui] status_line + [analytics]/[feedback] enabled=false in ${CODEX_CONFIG_DEST}" \
         && return 0
     _codex_config_upsert
 }
 
 upgrade() {
-    module_dryrun_guard upgrade "upsert [tui] status_line in ${CODEX_CONFIG_DEST}" \
+    module_dryrun_guard upgrade "upsert [tui] status_line + [analytics]/[feedback] enabled=false in ${CODEX_CONFIG_DEST}" \
         && return 0
     _codex_config_upsert
 }
 
 remove() {
-    module_dryrun_guard remove "drop [tui] status_line from ${CODEX_CONFIG_DEST}" \
+    module_dryrun_guard remove "drop [tui] status_line + managed enabled=false from ${CODEX_CONFIG_DEST}" \
         && return 0
     module_skip_if_not_installed && return 0
-    _codex_config_rewrite delete
+    _codex_config_drop
 }
 
 purge() {
-    # Only one managed key and no payload: purge == remove.
-    module_dryrun_guard purge "drop [tui] status_line from ${CODEX_CONFIG_DEST}" \
+    # Only managed keys and no payload: purge == remove.
+    module_dryrun_guard purge "drop [tui] status_line + managed enabled=false from ${CODEX_CONFIG_DEST}" \
         && return 0
     remove
 }
@@ -132,9 +147,11 @@ doctor() {
         log_warn "[${NAME}] doctor: no [tui] status_line in ${CODEX_CONFIG_DEST}"
         return 1
     fi
-    if is_outdated; then
+    if [[ "$(_codex_config_current_line)" != "$(_codex_config_wanted_line)" ]]; then
         log_warn "[${NAME}] doctor: [tui] status_line differs from the shipped template"
     fi
+    _codex_privacy_applied \
+        || log_warn "[${NAME}] doctor: [analytics]/[feedback] enabled is not false (run upgrade)"
     command -v codex >/dev/null 2>&1 \
         || log_warn "[${NAME}] doctor: codex not found on PATH"
     module_sidecar_get_version "${NAME}" >/dev/null 2>&1 \
@@ -149,46 +166,84 @@ _codex_config_wanted_line() {
     grep -m1 -E '^status_line[[:space:]]*=' "${CODEX_CONFIG_TEMPLATE}" 2>/dev/null
 }
 
-# The status_line line currently inside [tui] (empty when absent).
-_codex_config_current_line() {
+# Print the `<key> = ...` line inside `[<section>]` (empty when absent).
+_codex_toml_get() {
+    local _section="$1" _key="$2"
     [[ -f "${CODEX_CONFIG_DEST}" ]] || return 0
-    awk '
-        /^[[:space:]]*\[/ { in_tui = ($0 ~ /^[[:space:]]*\[tui\][[:space:]]*(#.*)?$/) }
-        in_tui && /^[[:space:]]*status_line[[:space:]]*=/ { print; exit }
+    awk -v sect="${_section}" -v key="${_key}" '
+        /^[[:space:]]*\[/ {
+            hdr = $0
+            sub(/^[[:space:]]*\[[[:space:]]*/, "", hdr)
+            in_sect = (hdr ~ ("^" sect "[[:space:]]*\\][[:space:]]*(#.*)?$"))
+            next
+        }
+        in_sect && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") { print; exit }
     ' "${CODEX_CONFIG_DEST}"
 }
 
-# Rewrite config.toml with the [tui] status_line set (mode=set) or dropped
-# (mode=delete). Handles a multi-line array value, a missing [tui] section and
-# a missing file. Writes through a temp file so a failure never truncates the
-# user's config.
-_codex_config_rewrite() {
-    local _mode="$1" _line="${2:-}" _tmp
+# The status_line line currently inside [tui] (empty when absent).
+_codex_config_current_line() {
+    _codex_toml_get tui status_line
+}
+
+# True when every privacy switch is set to `enabled = false`.
+_codex_privacy_applied() {
+    local _section _cur
+    for _section in "${CODEX_PRIVACY_SECTIONS[@]}"; do
+        _cur="$(_codex_toml_get "${_section}" enabled)"
+        [[ "${_cur}" =~ ^[[:space:]]*enabled[[:space:]]*=[[:space:]]*false[[:space:]]*(#.*)?$ ]] \
+            || return 1
+    done
+}
+
+# Rewrite config.toml with `<key>` under `[<section>]` set to <line>
+# (mode=set) or dropped (mode=delete). In delete mode a non-empty <match>
+# regex restricts the drop to lines matching it, and prune=1 also drops the
+# section header when nothing but blank lines is left in it. Handles a
+# multi-line array value, a missing section and a missing file. Writes
+# through a temp file so a failure never truncates the user's config.
+_codex_toml_rewrite() {
+    local _mode="$1" _section="$2" _key="$3" _line="${4:-}" _match="${5:-}" _prune="${6:-0}" _tmp
     mkdir -p "${CODEX_CONFIG_DEST%/*}" || return 1
     [[ -f "${CODEX_CONFIG_DEST}" ]] || : > "${CODEX_CONFIG_DEST}"
     _tmp="$(mktemp "${CODEX_CONFIG_DEST}.XXXXXX")" || return 1
-    if ! awk -v mode="${_mode}" -v line="${_line}" '
+    if ! awk -v mode="${_mode}" -v sect="${_section}" -v key="${_key}" \
+             -v line="${_line}" -v match_re="${_match}" -v prune="${_prune}" '
+        function flush(   i, keep) {
+            if (!buffering) return
+            keep = 0
+            for (i = 2; i <= nbuf; i++) if (buf[i] !~ /^[[:space:]]*$/) keep = 1
+            if (keep) for (i = 1; i <= nbuf; i++) print buf[i]
+            buffering = 0; nbuf = 0
+        }
+        function out(s) { if (buffering) buf[++nbuf] = s; else print s }
         skipping {
             if ($0 ~ /\][[:space:]]*(#.*)?$/) skipping = 0
             next
         }
         /^[[:space:]]*\[/ {
-            in_tui = ($0 ~ /^[[:space:]]*\[tui\][[:space:]]*(#.*)?$/)
-            seen_tui = seen_tui || in_tui
-            print
-            if (in_tui && mode == "set" && !done) { print line; done = 1 }
+            flush()
+            hdr = $0
+            sub(/^[[:space:]]*\[[[:space:]]*/, "", hdr)
+            in_sect = (hdr ~ ("^" sect "[[:space:]]*\\][[:space:]]*(#.*)?$"))
+            seen = seen || in_sect
+            if (in_sect && mode == "delete" && prune == 1) buffering = 1
+            out($0)
+            if (in_sect && mode == "set" && !done) { print line; done = 1 }
             next
         }
-        in_tui && /^[[:space:]]*status_line[[:space:]]*=/ {
+        in_sect && $0 ~ ("^[[:space:]]*" key "[[:space:]]*=") {
+            if (mode == "delete" && match_re != "" && $0 !~ match_re) { out($0); next }
             # Drop the old value; skip continuation lines of a multi-line array.
             if ($0 ~ /\[/ && $0 !~ /\][[:space:]]*(#.*)?$/) skipping = 1
             next
         }
-        { print }
+        { out($0) }
         END {
-            if (mode == "set" && !seen_tui) {
+            flush()
+            if (mode == "set" && !seen) {
                 if (NR > 0) print ""
-                print "[tui]"
+                print "[" sect "]"
                 print line
             }
         }
@@ -203,14 +258,30 @@ _codex_config_rewrite() {
 }
 
 _codex_config_upsert() {
-    local _line
+    local _line _section
     _line="$(_codex_config_wanted_line)"
     if [[ -z "${_line}" ]]; then
         log_error "[${NAME}] template missing or has no status_line: ${CODEX_CONFIG_TEMPLATE}"
         return 1
     fi
-    _codex_config_rewrite set "${_line}" || return 1
-    log_info "[${NAME}] [tui] status_line set in ${CODEX_CONFIG_DEST}"
+    _codex_toml_rewrite set tui status_line "${_line}" || return 1
+    for _section in "${CODEX_PRIVACY_SECTIONS[@]}"; do
+        _codex_toml_rewrite set "${_section}" enabled "enabled = false" || return 1
+    done
+    log_info "[${NAME}] [tui] status_line set, analytics + feedback disabled in ${CODEX_CONFIG_DEST}"
+}
+
+# Drop what install added: the [tui] status_line line, and `enabled = false`
+# under [analytics] / [feedback] (a user-set `enabled = true` is not ours and
+# stays). An [analytics] / [feedback] table left empty is dropped too.
+_codex_config_drop() {
+    local _section
+    _codex_toml_rewrite delete tui status_line || return 1
+    for _section in "${CODEX_PRIVACY_SECTIONS[@]}"; do
+        _codex_toml_rewrite delete "${_section}" enabled "" \
+            '^[[:space:]]*enabled[[:space:]]*=[[:space:]]*false[[:space:]]*(#.*)?$' 1 \
+            || return 1
+    done
 }
 
 # ── Standalone footer ───────────────────────────────────────────────────────

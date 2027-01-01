@@ -22,6 +22,13 @@ not deferred to release. `release-tag.sh` promotes `[Unreleased]` →
 
 ### Added
 
+- **Claude Code telemetry, error reports and `/feedback` off (issue
+  #483).** The shipped `~/.claude/settings.json` template `env` adds
+  `DISABLE_TELEMETRY`, `DISABLE_ERROR_REPORTING` and
+  `DISABLE_FEEDBACK_COMMAND` (`/feedback` would upload the conversation)
+  next to `CLAUDE_CODE_DISABLE_FEEDBACK_SURVEY`.
+  `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` is deliberately not set because
+  it also disables auto-updates and release notes.
 - **`atuin` module (shell history in SQLite, issue #481).** Installs the apt
   `atuin` package (Ubuntu 26.04 only: 22.04 / 24.04 ship no package) and
   deploys `module/config/atuin/config.toml` to `~/.config/atuin/config.toml`
